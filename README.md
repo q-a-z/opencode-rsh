@@ -67,8 +67,9 @@ The following are additions or changed behavior relative to stock OpenCode Rune.
 
 ### Visibility and privacy
 
-- **Activity views.** Session Trajectory and provider/model Usage views for steps, tokens,
-  costs, and recent activity.
+- **Trajectory.** A session panel lists model calls with their status, duration, provider,
+  and model. Expand a call to inspect token usage, messages, and tools.
+- **Usage.** Provider and model views show tokens, costs, and recent activity.
 - **RSH-specific privacy defaults.** OpenTelemetry export is disabled, and the client does not
   update from the stock OpenCode or Rune release feeds.
 
