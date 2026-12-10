@@ -1,15 +1,37 @@
-# OpenCode RSH
+<h1 align="center">OpenCode RSH</h1>
 
-OpenCode RSH is an independent Apple Silicon desktop project developed at
-[q-a-z/opencode-rsh](https://github.com/q-a-z/opencode-rsh). It combines a native client based on
-[OpenCode Rune](https://github.com/anomalyco/opencode-rune), a gateway and CLI based on
-[OpenCode](https://github.com/anomalyco/opencode), and a Graph Memories worker. The upstream
-projects retain their own identities and licenses; this repository is not a GitHub fork of either.
+<p align="center"><strong>A native macOS workspace for sessions, projects, and local memory.</strong></p>
+
+<p align="center">
+  Built on <a href="https://github.com/anomalyco/opencode-rune">OpenCode Rune</a> and
+  <a href="https://github.com/anomalyco/opencode">OpenCode</a>, with an independent app,
+  gateway, and Graph Memories worker.
+</p>
+
+<p align="center">
+  <a href="https://github.com/q-a-z/opencode-rsh/releases/latest">Download for Apple Silicon</a> ·
+  <a href="#what-rsh-adds-to-opencode-rune">Explore what changed</a> ·
+  <a href="#development">Build from source</a>
+</p>
+
+---
+
+> [!NOTE]
+> This is an independent project, not a GitHub fork of Rune or OpenCode. The upstream projects
+> retain their own identities and licenses. The feature list below describes RSH 0.0.20.
+
+| Work in one place | Remember across sessions | Keep control |
+| --- | --- | --- |
+| Browse projects, sessions, forks, artifacts, and activity in a native client. | Search a local knowledge graph and review Dreaming proposals before applying them. | Configure agents, prompts, models, MCP servers, permissions, and project settings. |
+
+**Jump to:** [Features](#what-rsh-adds-to-opencode-rune) · [Components](#repository-map) ·
+[Install](#installing-on-macos) · [Development](#development) · [Updates](#releases-and-updates)
 
 ## What RSH adds to OpenCode Rune
 
-This list covers the additions and changed behavior in the RSH 0.0.20 release, rather than
-features inherited unchanged from Rune.
+The following are additions or changed behavior relative to stock OpenCode Rune.
+
+### Workspace and sessions
 
 - **An independent app and backend.** OpenCode RSH has its own app identity, configuration and
   data locations, bundled `opencode-rsh` gateway and CLI/TUI, and a GitHub release update feed.
@@ -19,12 +41,18 @@ features inherited unchanged from Rune.
   `~/.opencode-rsh/workspace/<UUID>` directory.
 - **Artifacts.** A file manager rooted in the selected project, with text and image previews,
   Quick Look, folder creation, rename, copy, move, delete with confirmation, and Reveal in Finder.
+
+### Memory and automation
+
 - **Graph Memories.** A separate local ARM64 process stores extracted facts and relationships,
   supports semantic search and graph exploration, and recalls relevant memories into a session.
   Global and project scopes have separate controls, including scoped or complete deletion.
 - **Dreaming.** Optional manual or scheduled analysis proposes links, duplicate resolution,
   contradictions, and derived knowledge from existing facts. Proposals can be reviewed, applied,
   rejected, or undone; external model analysis requires a separate opt-in.
+
+### Configuration and control
+
 - **Agents and prompts.** Six configurable specialist roles, Build and Plan settings, agent
   defaults, session handoff tools, and an editor for RSH's prompt registry and policy text.
 - **Providers and models.** Connection testing, endpoint and API-mode editing, model management,
@@ -36,10 +64,15 @@ features inherited unchanged from Rune.
 - **Composer and settings.** Context-window usage ring, Token Saver controls, sampling profiles,
   independent chat and composer widths, a theme editor and presets in Appearance, and effective
   permission rules in Policies & approvals.
+
+### Visibility and privacy
+
 - **Activity views.** Session Trajectory and provider/model Usage views for steps, tokens,
   costs, and recent activity.
 - **RSH-specific privacy defaults.** OpenTelemetry export is disabled, and the client does not
   update from the stock OpenCode or Rune release feeds.
+
+## Repository map
 
 | Directory | Component |
 | --- | --- |
