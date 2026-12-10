@@ -1,0 +1,5 @@
+id = "rsh2-settings"
+name = "rsh2 Settings"
+version = "0.1.0"
+contract = "1.5"
+description = "Manage providers, models, system prompts and agent roles on an rsh2 server"

@@ -1,0 +1,11 @@
+[package]
+name = "opencode-rsh-memory"
+version = "0.1.0"
+edition = "2024"
+
+[dependencies]
+ort = "=2.0.0-rc.15"
+tokenizers = "0.21"
+rusqlite = { version = "0.38", features = ["bundled"] }
+serde_json = "1"
+uuid = { version = "1", features = ["v4"] }

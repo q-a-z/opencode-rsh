@@ -1,0 +1,86 @@
+export * as AgentPlugin from "./agent.js"
+
+import { define } from "@opencode/plugin/effect/plugin"
+import { Effect } from "effect"
+import { Agent } from "../agent.js"
+import { SessionSystemPrompt } from "../session/system-prompt.js"
+import { roles, rolePermissions } from "./agent-roles.js"
+
+export const Plugin = define({
+  id: "opencode.agent",
+  effect: Effect.fn(function* (ctx) {
+    yield* ctx.agent.transform((editor) => {
+      editor.update(Agent.defaultID, (item) => {
+        item.name = Agent.Name.make("Build")
+        item.description = "The default agent. Executes tools based on configured permissions."
+        item.mode = "primary"
+        item.permissions.push({ action: "question", resource: "*", effect: "allow" })
+      })
+
+      for (const role of roles) {
+        editor.update(Agent.ID.make(role.id), (item) => {
+          item.name = Agent.Name.make(role.name)
+          item.description = role.description
+          item.mode = "all"
+          item.instructions = role.instructions
+          item.permissions.push(...rolePermissions(role.id))
+        })
+      }
+
+      editor.update(Agent.ID.make("general"), (item) => {
+        item.name = Agent.Name.make("General")
+        item.description =
+          "General-purpose agent for researching complex questions and executing multi-step tasks. Use this agent to execute multiple units of work in parallel."
+        item.mode = "subagent"
+        item.permissions.push(
+          { action: "question", resource: "*", effect: "deny" },
+          { action: "subagent", resource: "*", effect: "deny" },
+        )
+      })
+
+      editor.update(Agent.ID.make("explore"), (item) => {
+        item.name = Agent.Name.make("Explore")
+        item.description =
+          'Fast agent specialized for exploring codebases. Use this when you need to quickly find files by patterns (eg. "src/components/**/*.tsx"), search code for keywords (eg. "API endpoints"), or answer questions about the codebase (eg. "how do API endpoints work?"). When calling this agent, specify the desired thoroughness level: "quick" for basic searches, "medium" for moderate exploration, or "very thorough" for comprehensive analysis across multiple locations and naming conventions.'
+        item.system = SessionSystemPrompt.PROMPT_AGENT_EXPLORE
+        item.mode = "subagent"
+        item.permissions.push(
+          { action: "*", resource: "*", effect: "deny" },
+          { action: "shell", resource: "*", effect: "allow" },
+          { action: "grep", resource: "*", effect: "allow" },
+          { action: "glob", resource: "*", effect: "allow" },
+          { action: "webfetch", resource: "*", effect: "allow" },
+          { action: "websearch", resource: "*", effect: "allow" },
+          { action: "read", resource: "*", effect: "allow" },
+          { action: "read", resource: "*.env", effect: "ask" },
+          { action: "read", resource: "*.env.*", effect: "ask" },
+          { action: "read", resource: "*.env.example", effect: "allow" },
+          { action: "subagent", resource: "*", effect: "deny" },
+          { action: "external_directory", resource: "*", effect: "allow" },
+        )
+      })
+
+      editor.update(Agent.ID.make("compaction"), (item) => {
+        item.name = Agent.Name.make("Compaction")
+        item.mode = "primary"
+        item.hidden = true
+      })
+
+      editor.update(Agent.ID.make("title"), (item) => {
+        item.name = Agent.Name.make("Title")
+        item.mode = "primary"
+        item.hidden = true
+        item.system = SessionSystemPrompt.PROMPT_AGENT_TITLE
+        item.permissions.push({ action: "*", resource: "*", effect: "deny" })
+      })
+
+      editor.update(Agent.ID.make("summary"), (item) => {
+        item.name = Agent.Name.make("Summary")
+        item.mode = "primary"
+        item.hidden = true
+        item.system = SessionSystemPrompt.PROMPT_AGENT_SUMMARY
+        item.permissions.push({ action: "*", resource: "*", effect: "deny" })
+      })
+    })
+  }),
+})

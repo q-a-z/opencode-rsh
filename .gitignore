@@ -1,0 +1,37 @@
+# The earlier desktop fork and profile-specific handoff are kept locally.
+/opencode/
+/handoff.md
+
+# Local release installers, working screenshots, and pre-consolidation Git backups.
+/*.dmg
+/*.zip
+/*.png
+/.rsh2-local-history/
+/rune/rsh2-dev/artifacts/
+/gateway-composer/packages/desktop/perf/rune-evaluation/
+/gateway-composer/packages/desktop/perf/wkwebview-prototype/
+
+# Build and OS outputs.
+.DS_Store
+/graph-memory/target/
+
+# Local analysis output and downloaded developer tools are not release source.
+/outputs/
+/gateway-composer/.tools-luau/
+
+# User state, memory stores, logs, local environment, and signing material.
+**/.opencode-rsh/
+*.sqlite
+*.sqlite3
+*.sqlite-wal
+*.sqlite-shm
+*.db
+*.db-wal
+*.db-shm
+*.log
+*.log.*
+**/.env
+**/.env.*
+*.pem
+*.p12
+*.key

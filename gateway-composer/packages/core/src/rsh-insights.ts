@@ -1,0 +1,167 @@
+import { randomUUID } from "node:crypto"
+import { appendFile, mkdir, open, unlink } from "node:fs/promises"
+import path from "node:path"
+import { Global } from "@opencode/util/global"
+import type { LLMRequest } from "@opencode/ai/effect"
+import { TrajectoryEntry, type ContextEstimate } from "@opencode/schema/rsh-insights"
+import type { TokenUsage } from "@opencode/schema/token-usage"
+import { Clock, Effect, Exit, Schema } from "effect"
+
+// A live session writes one row per step, title, generate and compaction, so a file has to bound
+// itself: past 2 MiB it is pruned back to the megabyte the reader actually looks at. Nothing ages out
+// - a session's trajectory lives until that session is deleted, which is what discardTrajectory and
+// Session.remove are for.
+const MAX_FILE_BYTES = 2 * 1024 * 1024
+const KEEP_BYTES = 1_048_576
+
+// Resolved per call, the way util/global.ts:79 resolves OPENCODE_CONFIG_DIR, so the store can be
+// relocated - and tested - without a restart.
+function trajectoryDir() {
+  return path.join(process.env.OPENCODE_RSH_INSIGHTS_DIR ?? path.join(Global.Path.data, "rsh-insights"), "trajectory")
+}
+
+const decodeRow = Schema.decodeUnknownSync(TrajectoryEntry)
+
+function trajectoryFile(sessionID: string) {
+  if (!/^ses_[a-zA-Z0-9]+$/.test(sessionID)) throw new Error("Invalid session ID")
+  return path.join(trajectoryDir(), `${sessionID}.jsonl`)
+}
+
+/** Keeps one file within KEEP_BYTES of its newest content, cutting at the next whole line. */
+async function prune(file: string) {
+  const handle = await open(file, "r+").catch(() => undefined)
+  if (!handle) return
+  try {
+    const { size } = await handle.stat()
+    if (size <= MAX_FILE_BYTES) return
+    const buffer = Buffer.alloc(KEEP_BYTES)
+    const { bytesRead } = await handle.read(buffer, 0, buffer.length, size - KEEP_BYTES)
+    const tail = buffer.subarray(0, bytesRead)
+    const newline = tail.indexOf(0x0a) + 1
+    const kept = tail.subarray(newline > 0 ? newline : 0)
+    // A concurrent append can be lost to this rewrite; the reader skips unparsable lines, and letting
+    // the file grow without bound is the worse failure.
+    await handle.truncate(kept.length)
+    await handle.write(kept, 0, kept.length, 0)
+  } finally {
+    await handle.close()
+  }
+}
+
+let ensured: string | undefined
+async function recordTrajectory(sessionID: string, entry: Omit<TrajectoryEntry, "id">) {
+  const dir = trajectoryDir()
+  if (ensured !== dir) {
+    await mkdir(dir, { recursive: true, mode: 0o700 })
+    ensured = dir
+  }
+  const file = trajectoryFile(sessionID)
+  await appendFile(file, JSON.stringify({ id: randomUUID(), ...entry }) + "\n", { mode: 0o600 })
+  await prune(file)
+}
+
+function estimate(request: LLMRequest): ContextEstimate {
+  const totals = new Map<ContextEstimate["largest"][number]["kind"], number>()
+  const largest: ContextEstimate["largest"][number][] = []
+  const callMessages = new Map<string, string>()
+  let media = 0
+
+  const add = (kind: ContextEstimate["largest"][number]["kind"], label: string, chars: number, id: string | null) => {
+    const tokens = Math.ceil(chars / 4)
+    if (!tokens) return
+    totals.set(kind, (totals.get(kind) ?? 0) + tokens)
+    if (largest.length >= 12 && tokens <= largest[largest.length - 1]!.tokens) return
+    largest.push({ id, kind, label, tokens })
+    largest.sort((a, b) => b.tokens - a.tokens)
+    if (largest.length > 12) largest.pop()
+  }
+
+  for (const message of request.messages) {
+    for (const part of message.content) {
+      if (part.type === "media") media++
+      if (part.type === "text") add(message.role === "system" ? "system" : "messages", message.role, part.text.length, message.id ?? null)
+      if (part.type === "reasoning") add("messages", "reasoning", part.text.length, message.id ?? null)
+      if (part.type === "tool-call") {
+        if (message.id) callMessages.set(part.id, message.id)
+        add("tool history", part.name, JSON.stringify(part.input)?.length ?? 0, message.id ?? null)
+      }
+      if (part.type === "tool-result") {
+        const result = part.result
+        const chars = result.type === "content"
+          ? result.value.reduce((sum, item) => {
+              if (item.type !== "text") media++
+              return sum + (item.type === "text" ? item.text.length : 0)
+            }, 0)
+          : JSON.stringify(result)?.length ?? 0
+        add("tool history", part.name, chars, message.id ?? callMessages.get(part.id) ?? null)
+      }
+    }
+    for (const tool of ("tools" in message ? message.tools?.add ?? [] : [])) {
+      add("tool definitions", tool.name, JSON.stringify(tool).length, null)
+    }
+  }
+  for (const tool of request.tools) add("tool definitions", tool.name, JSON.stringify(tool).length, null)
+  return { categories: [...totals].map(([kind, tokens]) => ({ id: null, kind, label: kind, tokens })), largest, media }
+}
+
+export function trackTrajectory<A, E, R>(
+  effect: Effect.Effect<A, E, R>,
+  info: {
+    sessionID: string
+    messageID?: string
+    kind: NonNullable<TrajectoryEntry["kind"]>
+    model: { providerID: string; id: string }
+    request: LLMRequest
+    tokens: (exit: Exit.Exit<A, E>) => TokenUsage.Info | undefined
+    failed?: () => boolean
+  },
+) {
+  return Effect.gen(function* () {
+    const time = yield* Clock.currentTimeMillis
+    return yield* effect.pipe(Effect.onExit((exit) => Effect.gen(function* () {
+      const end = yield* Clock.currentTimeMillis
+      yield* Effect.tryPromise(() => recordTrajectory(info.sessionID, {
+        messageID: info.messageID ?? "",
+        kind: info.kind,
+        time,
+        durationMs: Math.max(0, end - time),
+        providerID: info.model.providerID,
+        modelID: info.model.id,
+        status: Exit.hasInterrupts(exit) ? "interrupted" : Exit.isFailure(exit) || info.failed?.() ? "failed" : "completed",
+        messages: info.request.messages.slice(-256).map((message) => message.role),
+        tools: info.request.tools.slice(0, 256).map((tool) => tool.name),
+        ...(info.kind === "step" ? { context: estimate(info.request) } : {}),
+        tokens: info.tokens(exit) ?? { input: 0, output: 0, reasoning: 0, cache: { read: 0, write: 0 } },
+      })).pipe(Effect.catch(() => Effect.logDebug("Could not write RSH trajectory")))
+    })))
+  })
+}
+
+/** Removes a deleted session's trajectory. Called from `Session.remove`; idempotent. */
+export async function discardTrajectory(sessionID: string) {
+  await unlink(trajectoryFile(sessionID)).catch((error: NodeJS.ErrnoException) => {
+    if (error.code === "ENOENT") return undefined
+    throw error
+  })
+}
+
+export async function readTrajectory(sessionID: string) {
+  const file = await open(trajectoryFile(sessionID), "r").catch((error: NodeJS.ErrnoException) => {
+    if (error.code === "ENOENT") return undefined
+    throw error
+  })
+  if (!file) return []
+  try {
+    const { size } = await file.stat()
+    const start = Math.max(0, size - 1_048_576)
+    const buffer = Buffer.alloc(size - start)
+    const { bytesRead } = await file.read(buffer, 0, buffer.length, start)
+    const lines = buffer.subarray(0, bytesRead).toString("utf8").split("\n").slice(start === 0 ? 0 : 1)
+    return lines.filter(Boolean).slice(-200).reverse().flatMap((line) => {
+      try { return [decodeRow(JSON.parse(line))] } catch { return [] }
+    })
+  } finally {
+    await file.close()
+  }
+}
+
