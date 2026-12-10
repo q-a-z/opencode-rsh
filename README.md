@@ -6,6 +6,41 @@ OpenCode RSH is an independent Apple Silicon desktop project developed at
 [OpenCode](https://github.com/anomalyco/opencode), and a Graph Memories worker. The upstream
 projects retain their own identities and licenses; this repository is not a GitHub fork of either.
 
+## What RSH adds to OpenCode Rune
+
+This list covers the additions and changed behavior in the RSH 0.0.20 release, rather than
+features inherited unchanged from Rune.
+
+- **An independent app and backend.** OpenCode RSH has its own app identity, configuration and
+  data locations, bundled `opencode-rsh` gateway and CLI/TUI, and a GitHub release update feed.
+- **Project-based session navigation.** The compact Inbox groups sessions under collapsible
+  projects, shows activity age and forked sessions, and supports forking from a session menu.
+  Sessions outside projects appear under **This computer**, each with its own
+  `~/.opencode-rsh/workspace/<UUID>` directory.
+- **Artifacts.** A file manager rooted in the selected project, with text and image previews,
+  Quick Look, folder creation, rename, copy, move, delete with confirmation, and Reveal in Finder.
+- **Graph Memories.** A separate local ARM64 process stores extracted facts and relationships,
+  supports semantic search and graph exploration, and recalls relevant memories into a session.
+  Global and project scopes have separate controls, including scoped or complete deletion.
+- **Dreaming.** Optional manual or scheduled analysis proposes links, duplicate resolution,
+  contradictions, and derived knowledge from existing facts. Proposals can be reviewed, applied,
+  rejected, or undone; external model analysis requires a separate opt-in.
+- **Agents and prompts.** Six configurable specialist roles, Build and Plan settings, agent
+  defaults, session handoff tools, and an editor for RSH's prompt registry and policy text.
+- **Providers and models.** Connection testing, endpoint and API-mode editing, model management,
+  custom HTTP headers, and a reviewed import flow for OpenCode, ZCode, Pi, OpenClaw, and Hermes
+  provider configurations without importing their credentials.
+- **MCP and project configuration.** Local and remote MCP server editing with connection tests
+  and global or project scope; forms for project instructions, references, slash commands,
+  language servers, formatters, and web search.
+- **Composer and settings.** Context-window usage ring, Token Saver controls, sampling profiles,
+  independent chat and composer widths, a theme editor and presets in Appearance, and effective
+  permission rules in Policies & approvals.
+- **Activity views.** Session Trajectory and provider/model Usage views for steps, tokens,
+  costs, and recent activity.
+- **RSH-specific privacy defaults.** OpenTelemetry export is disabled, and the client does not
+  update from the stock OpenCode or Rune release feeds.
+
 | Directory | Component |
 | --- | --- |
 | [rune](rune/) | Native macOS client, composer, and settings plugins |
@@ -35,6 +70,10 @@ integrity but does not identify a verified developer. Only use the override if y
 repository and the downloaded release. The [v0.0.20 release notes](https://github.com/q-a-z/opencode-rsh/releases/tag/v0.0.20)
 list SHA-256 checksums for the DMG and ZIP. Future releases need Developer ID signing and Apple
 notarization to open without this warning.
+
+Why the extra click? I'm too greedy to pay Apple $99/year for the Developer Program, so use
+**Open Anyway** in Privacy & Security for this release.
+
 Versions earlier than 0.0.20 need a one-time manual installation before they can use this
 repository's in-app updater.
 

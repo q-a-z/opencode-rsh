@@ -17,6 +17,8 @@ These builds are ad hoc signed and are not notarized. The ZIP digest is provided
 
 Open the DMG and copy OpenCode RSH to Applications. If macOS says the DMG or app was **“Not Opened”**, try opening it once, then go to **System Settings → Privacy & Security → Open Anyway** and confirm **Open**. If the copied app is blocked on first launch, repeat those steps for the app. Follow [Apple's per-app instructions](https://support.apple.com/en-us/102445); do not disable Gatekeeper globally. Use this override only if you trust this repository and the downloaded release. A Developer ID signature and Apple notarization are needed to remove this warning in future releases.
 
+Why the extra click? I'm too greedy to pay Apple $99/year for the Developer Program, so use **Open Anyway** in Privacy & Security for this release.
+
 ## SHA-256
 
 - DMG: `3fb1d1ccd39bb396cec0386eadd7cea0f743fb3f7fd14ffe04a890c0fc5e329c`
