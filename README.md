@@ -21,6 +21,23 @@ client is in `rune`; the memory worker is in `graph-memory`. Each component has 
 toolchain. The component baselines are described in the
 [initial release notes](rune/rsh2-dev/RELEASE-NOTES-0.0.1-MCP.md).
 
+## Installing on macOS
+
+Download the DMG from the [latest release](https://github.com/q-a-z/opencode-rsh/releases/latest),
+open it, and copy OpenCode RSH to Applications. If macOS says the DMG or app was **“Not Opened”**,
+try opening it once, then go to **System Settings → Privacy & Security → Open Anyway** and confirm
+**Open**. If the warning appears again when you first launch the copied app, repeat those steps
+for the app. See [Apple's instructions](https://support.apple.com/en-us/102445) for this per-app
+override; there is no need to disable Gatekeeper globally.
+
+The current release is signed ad hoc and is **not notarized by Apple**. Its signature checks file
+integrity but does not identify a verified developer. Only use the override if you trust this
+repository and the downloaded release. The [v0.0.20 release notes](https://github.com/q-a-z/opencode-rsh/releases/tag/v0.0.20)
+list SHA-256 checksums for the DMG and ZIP. Future releases need Developer ID signing and Apple
+notarization to open without this warning.
+Versions earlier than 0.0.20 need a one-time manual installation before they can use this
+repository's in-app updater.
+
 ## Releases and updates
 
 The macOS app checks the latest stable published release of this repository, tagged `v<version>`
