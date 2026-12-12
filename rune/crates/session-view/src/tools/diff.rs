@@ -13,7 +13,9 @@ use rune_kit::diff::{FileDiff, Hunk, Line, LineKind};
 use rune_kit::syntax::{Highlight, SyntaxTheme};
 
 use crate::palette::Pal;
+use crate::focus::FocusExt;
 use crate::style::{CODE, INSTANT, readable};
+use crate::TimelineHost;
 
 /// Pierre's row height (`--diffs-line-height`).
 const ROW: f32 = 24.0;
@@ -35,20 +37,22 @@ struct Look {
     /// Newly created file (`[data-slot="accordion-item"][data-type="add"]`, `timeline-next.css:89-96`):
     /// renders plain syntax-highlighted code on neutral `code_bg` without green addition fills or bars.
     plain_add: bool,
+    review: Option<Rc<(String, String)>>,
 }
 
 impl Look {
-    fn new(p: &Pal, fd: &FileDiff, plain_add: bool) -> Look {
+    fn new(p: &Pal, fd: &FileDiff, plain_add: bool, review: Option<(&str, &str)>) -> Look {
         let font = CODE.lh(ROW);
         let ch = rune::text::measure("0", &[], font, None).0;
         let most = fd.hunks.iter().map(|h| (h.old_start + h.old_count).max(h.new_start + h.new_count)).max().unwrap_or(1);
         // Numbers sit 2ch in (room for the bar), right-aligned in at least 3ch; code starts 2ch on.
         let numbers = ch * (2.0 + most.to_string().len().max(3) as f32);
-        Look { p: *p, theme: syntax(p), font, ch, numbers, plain_add }
+        Look { p: *p, theme: syntax(p), font, ch, numbers, plain_add,
+            review: review.map(|(turn, path)| Rc::new((turn.to_owned(), path.to_owned()))) }
     }
 
     /// Line `li` of hunk `hi`, `highlights` its syntax colours from its line's start.
-    fn line(&self, l: &Line, hi: usize, li: usize, highlights: &[Highlight]) -> El {
+    fn line<S: TimelineHost>(&self, l: &Line, hi: usize, li: usize, highlights: &[Highlight]) -> El {
         let p = &self.p;
         let (fill, ink, bar, number) = match l.kind {
             LineKind::Added if self.plain_add => (None, p.faint, None, l.new),
@@ -66,6 +70,20 @@ impl Look {
         }
         let (shown, spans) = expand_tabs(&l.text, spans);
         let (font, ch) = (self.font, self.ch);
+        let comment = self.review.as_deref().zip(number).map(|((turn, path), number)| {
+            let (side, prefix) = match l.kind {
+                LineKind::Removed => ("before", "-"),
+                LineKind::Added => ("after", "+"),
+                _ => ("after", " "),
+            };
+            let source = format!("{path}:{number} ({side}, turn {turn})");
+            let line = format!("{prefix}{}", l.text);
+            row().key("review-comment").role("button").label_static("Comment on this line")
+                .help("Comment on this line").w(24.0).h(ROW).center_y().justify_center()
+                .hover(p.hover).focus_default(p)
+                .child(text("+").font(font).color(p.muted))
+                .on_press_tx(move |s: &mut S, tx| s.comment_turn_diff(&source, &line, tx))
+        });
         let mut line = row()
             .key(format!("l-{hi}-{li}"))
             .w_full()
@@ -76,7 +94,8 @@ impl Look {
                     .child(text(number.map(|n| n.to_string()).unwrap_or_default()).font(font).color(ink)),
             )
             // Changed words round at Pierre's 3 px (`[data-diff-span] { border-radius: 3px }`).
-            .child(readable(p, text(shown).font(font).color(p.syntax.parameter).spans(spans).span_radius(3.0).wrap_anywhere()).grow(1.0).min_w(0.0).pl(2.0 * ch).pr(ch));
+            .child(readable(p, text(shown).font(font).color(p.syntax.parameter).spans(spans).span_radius(3.0).wrap_anywhere()).grow(1.0).min_w(0.0).pl(2.0 * ch).pr(ch))
+            .children(comment);
         // Pierre lights an unchanged line under the pointer (`lineHoverHighlight: "both"`); a
         // changed one it mixes toward its own fill, which leaves it as it is.
         line = match fill {
@@ -96,8 +115,8 @@ impl Look {
 
 /// `fd`'s hunks, each line on its own row; pass `plain_add = true` for newly created files
 /// (`timeline-next.css:89-96`) so code reads plain without green addition washes.
-pub fn view<S: 'static>(p: &Pal, fd: FileDiff, plain_add: bool) -> El {
-    let look = Look::new(p, &fd, plain_add);
+pub fn view<S: TimelineHost>(p: &Pal, fd: FileDiff, plain_add: bool, review: Option<(&str, &str)>) -> El {
+    let look = Look::new(p, &fd, plain_add, review);
     let lang = language(&fd);
     // Code reads left to right in any window: numbers and bars at the left.
     let out = col().key("diff").dir(rune::Direction::Ltr).w_full().fill(p.code_bg);
@@ -114,7 +133,7 @@ pub fn view<S: 'static>(p: &Pal, fd: FileDiff, plain_add: bool) -> El {
         for (li, l) in h.lines.iter().enumerate() {
             let side = if l.kind == LineKind::Removed { &paint.old } else { &paint.new };
             let at = paint.at[li];
-            out = out.child(look.line(l, hi, li, &side.within(at..at + l.text.len())));
+            out = out.child(look.line::<S>(l, hi, li, &side.within(at..at + l.text.len())));
         }
     }
     out
@@ -129,7 +148,7 @@ enum Item {
 
 /// [`view`]'s rows built by index: each hunk coloured as a whole the first time one of its
 /// lines shows, and its colours split by line once.
-fn virtual_view<S: 'static>(look: Look, lang: Option<String>, fd: FileDiff, out: El) -> El {
+fn virtual_view<S: TimelineHost>(look: Look, lang: Option<String>, fd: FileDiff, out: El) -> El {
     let mut items = Vec::new();
     for (hi, h) in fd.hunks.iter().enumerate() {
         if hi > 0 {
@@ -151,7 +170,7 @@ fn virtual_view<S: 'static>(look: Look, lang: Option<String>, fd: FileDiff, out:
             Item::Line(hi, li) => {
                 let h = &fd.hunks[hi];
                 let lines = painted[hi].get_or_init(|| HunkPaint::new(h, lang.as_deref()).by_line(h));
-                look.line(&h.lines[li], hi, li, &lines[li])
+                look.line::<S>(&h.lines[li], hi, li, &lines[li])
             }
         })
         .virtual_rows_version(version)

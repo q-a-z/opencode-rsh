@@ -78,7 +78,7 @@ pub fn view<S: TimelineHost>(s: &S, p: &Pal, session: &str, id: &str, from: &str
         let call_id = format!("turn-diff-{id}");
         let call = crate::tools::Call { id: &call_id, name: "patch", status: &opencode_kit::model::ToolStatus::Completed, input: &Value::Null, metadata: &metadata };
         let cx = crate::tools::Ctx { session, live: false, sticky: crate::style::sticky_top() };
-        c = c.child(crate::tools::shut_group(s, p, cx, &[call]));
+        c = c.child(crate::tools::review_group(s, p, cx, &[call], from));
     }
     c
 }

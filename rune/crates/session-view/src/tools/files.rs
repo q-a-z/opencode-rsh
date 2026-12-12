@@ -173,16 +173,20 @@ fn changed<'a>(c: &Call<'a>, f: &'a Value) -> Option<Entry<'a>> {
 /// rounded card separated by the small timeline gap (`timeline-next.css:76-94`, `opencode#67341`),
 /// open as Timeline detail's Edits say.
 pub fn group<S: TimelineHost>(s: &S, p: &Pal, cx: Ctx, calls: &[Call]) -> El {
-    group_with(s, p, cx, calls, s.timeline_detail().expanded(crate::detail::Category::Edit))
+    group_with(s, p, cx, calls, s.timeline_detail().expanded(crate::detail::Category::Edit), None)
 }
 
 /// [`group`] with each file shut until pressed, whatever Timeline detail says, as Changed files
 /// lists them (its `fileOpen` is only what was pressed).
 pub fn shut_group<S: TimelineHost>(s: &S, p: &Pal, cx: Ctx, calls: &[Call]) -> El {
-    group_with(s, p, cx, calls, false)
+    group_with(s, p, cx, calls, false, None)
 }
 
-fn group_with<S: TimelineHost>(s: &S, p: &Pal, cx: Ctx, calls: &[Call], open: bool) -> El {
+pub(crate) fn review_group<S: TimelineHost>(s: &S, p: &Pal, cx: Ctx, calls: &[Call], from: &str) -> El {
+    group_with(s, p, cx, calls, false, s.can_comment_turn_diff().then_some(from))
+}
+
+fn group_with<S: TimelineHost>(s: &S, p: &Pal, cx: Ctx, calls: &[Call], open: bool, review: Option<&str>) -> El {
     let Some(first) = calls.first() else { return col() };
     let mut items: Vec<Item> = Vec::new();
     for e in calls.iter().flat_map(entries) {
@@ -211,13 +215,13 @@ fn group_with<S: TimelineHost>(s: &S, p: &Pal, cx: Ctx, calls: &[Call], open: bo
         // The first row a call shows carries its key, so opening the call from the host keeps it in view.
         let row_key = if keyed.contains(&owner.id) { format!("file-{}-{i}", first.id) } else { format!("tool-{}", owner.id) };
         keyed.push(owner.id);
-        card = card.child(file_item(s, p, cx, first.id, item, row_key, open));
+        card = card.child(file_item(s, p, cx, first.id, item, row_key, open, review));
     }
     card
 }
 
 /// One file's rounded card, and under it the change while open, and the file's errors.
-fn file_item<S: TimelineHost>(s: &S, p: &Pal, cx: Ctx, group: &str, item: &Item, row_key: String, default_open: bool) -> El {
+fn file_item<S: TimelineHost>(s: &S, p: &Pal, cx: Ctx, group: &str, item: &Item, row_key: String, default_open: bool, review: Option<&str>) -> El {
     let shown = super::session_relative(s, cx.session, item.path);
     let k = sub_key(group, format!("file:{shown}"));
     // Until pressed, `default_open` decides: Timeline detail's Edits, or shut in Changed files.
@@ -299,7 +303,10 @@ fn file_item<S: TimelineHost>(s: &S, p: &Pal, cx: Ctx, group: &str, item: &Item,
         let corner = if end { RADIUS } else { 0.0 };
         let diffs = item.diffs();
         let plain_add = item.kind() == Kind::Add;
-        let views = col().key("views").w_full().children(diffs.into_iter().map(|fd| super::diff::view::<S>(p, fd, plain_add)));
+        let views = col().key("views").w_full().children(diffs.into_iter().map(|fd| {
+            let review = review.map(|from| (from, shown));
+            super::diff::view::<S>(p, fd, plain_add, review)
+        }));
         // Flush under the row, a hairline over the change (`edit-content`); the row's bottom
         // border is the content's top, which has none of its own (`border-top: 0`). No reveal
         // transition: official mounts the diff directly (`patch.tsx:157-167`, `accordion.css`)

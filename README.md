@@ -18,7 +18,7 @@
 
 > [!NOTE]
 > This is an independent project, not a GitHub fork of Rune or OpenCode. The upstream projects
-> retain their own identities and licenses. The feature list below describes RSH 0.0.21.
+> retain their own identities and licenses. The feature list below describes RSH 0.0.22.
 
 | Work in one place | Remember across sessions | Keep control |
 | --- | --- | --- |
@@ -71,7 +71,10 @@ The following are additions or changed behavior relative to stock OpenCode Rune.
 ### Visibility and privacy
 
 - **Trajectory.** A session panel lists model calls with their status, duration, provider,
-  and model. Expand a call to inspect token usage, messages, and tools.
+  and model. Expand a call to see provider usage, cache reads and writes, and estimated tokens
+  for each source of context.
+- **Review a turn.** Open a completed turn’s changed files and add a comment to the draft from
+  a specific line of its diff. The quote preserves the line as it appeared in that turn.
 - **Usage.** Provider and model views show tokens, costs, and recent activity.
 - **RSH-specific privacy defaults.** OpenTelemetry export is disabled, and the client does not
   update from the stock OpenCode or Rune release feeds.
@@ -104,7 +107,7 @@ override; there is no need to disable Gatekeeper globally.
 
 The current release is signed ad hoc and is **not notarized by Apple**. Its signature checks file
 integrity but does not identify a verified developer. Only use the override if you trust this
-repository and the downloaded release. The [v0.0.21 release notes](https://github.com/q-a-z/opencode-rsh/releases/tag/v0.0.21)
+repository and the downloaded release. The [v0.0.22 release notes](https://github.com/q-a-z/opencode-rsh/releases/tag/v0.0.22)
 list SHA-256 checksums for the DMG and ZIP. Future releases need Developer ID signing and Apple
 notarization to open without this warning.
 
@@ -117,7 +120,7 @@ repository's in-app updater.
 ## Releases and updates
 
 The macOS app checks the latest stable published release of this repository, tagged `v<version>`
-(for example, `v0.0.21`). A newer release must include
+(for example, `v0.0.22`). A newer release must include
 `OpenCode-RSH-<version>-macos-arm64-RSH.zip`; GitHub's SHA-256 asset digest is checked before
 installation. The updater also checks the app's bundle ID, version and code signature before
 replacing the installed bundle. A ready RSH update installs automatically when the app quits and

@@ -1167,6 +1167,23 @@ it.effect("summary cache prefix still flattens genuinely oversized measured inpu
   }),
 )
 
+it.effect("oversized summaries retain older user constraints before clipping them", () =>
+  Effect.gen(function* () {
+    const constraint = "Keep the review in draft until I approve it."
+    const earlier = tokenText(2_000)
+    const fixture = yield* summaryFixture([
+      textUser(`${earlier}\n${constraint}\n${earlier}`),
+      measured(tokenText(summaryWindow * 2), summaryWindow * 2),
+      textUser("Check the draft against the first instruction."),
+      measured("Latest answer", summaryWindow * 3),
+    ])
+    expect(yield* fixture.run()).toEqual({ status: "completed" })
+    const transcript = JSON.stringify(requests.at(-1)?.messages)
+    expect(transcript).toContain(constraint)
+    expect(transcript).not.toContain(tokenText(summaryWindow))
+  }),
+)
+
 it.effect("summary measured recovery shrinks from the rejected measured size", () =>
   Effect.gen(function* () {
     const text = tokenText(summaryCeiling / 2)

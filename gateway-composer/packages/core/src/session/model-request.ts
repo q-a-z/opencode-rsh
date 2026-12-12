@@ -36,6 +36,7 @@ import { HttpClientRequest, HttpClientResponse } from "effect/http"
 import { makeLocationNode } from "@opencode/util/effect/app-node"
 import { App } from "../app.js"
 import { Instructions } from "../instructions/index.js"
+import { markContextSources } from "../rsh-insights.js"
 import { Mime } from "../mime.js"
 import { Permission } from "../permission.js"
 import { PluginHooks } from "../plugin/hooks.js"
@@ -94,6 +95,8 @@ export interface Input {
   /** Prompt size, measured by the provider or estimated. The default output limit leaves room for it. */
   readonly inputTokens?: { readonly measured: number; readonly estimated: number }
   readonly interactivePolicy?: string
+  readonly recalledMemory?: string
+  readonly checkpointID?: string
 }
 
 /** The default output limit: the catalog limit, fitted to the room the prompt leaves in the context window. */
@@ -465,6 +468,9 @@ export const layer = Layer.effect(
             )
           : undefined
 
+      if (kind === "primary") {
+        markContextSources(request, policyIndex < 0 ? -1 : system.length - 1, input.recalledMemory, input.checkpointID)
+      }
       return {
         event: shaped,
         request,

@@ -4,7 +4,7 @@ import os from "node:os"
 import path from "node:path"
 import { Effect } from "effect"
 import type { LLMRequest } from "@opencode/ai/effect"
-import { discardTrajectory, readTrajectory, trackTrajectory } from "@opencode/core/rsh-insights"
+import { discardTrajectory, markContextSources, readTrajectory, trackTrajectory } from "@opencode/core/rsh-insights"
 
 const request = { messages: [], tools: [] } as unknown as LLMRequest
 const made: string[] = []
@@ -50,6 +50,40 @@ test("bounds one session's trajectory at the size the reader can see", async () 
 
   expect((await fs.stat(file)).size).toBeLessThan(1024 * 1024 + line.length + 1024)
   expect((await readTrajectory("ses_prune")).length).toBe(200)
+})
+
+test("records model context by source without persisting its text", async () => {
+  const dir = await store("sources")
+  const recalled = "A distinctive recalled fact"
+  const step = {
+    ...request,
+    system: [
+      { type: "text", text: "Harness instructions" },
+      { type: "text", text: "Project instructions", metadata: { experimental: { instructions: [] } } },
+      { type: "text", text: "Policy instructions" },
+    ],
+    messages: [
+      { id: "summary", role: "user", content: [{ type: "text", text: "An earlier checkpoint" }] },
+      { role: "user", content: [{ type: "text", text: recalled }] },
+      { id: "prompt", role: "user", content: [{ type: "text", text: recalled }] },
+    ],
+  } satisfies LLMRequest
+  markContextSources(step, 2, recalled, "summary")
+  await trackTrajectory(Effect.succeed(null), {
+    sessionID: "ses_sources",
+    kind: "step",
+    model: { providerID: "opencode", id: "test" },
+    request: step,
+    tokens: () => undefined,
+  }).pipe(Effect.runPromise)
+
+  const [entry] = await readTrajectory("ses_sources")
+  expect(entry.context?.categories.map((item) => item.kind)).toEqual([
+    "system", "instructions", "policy", "checkpoint", "memory", "messages",
+  ])
+  expect(entry.context?.categories.find((item) => item.kind === "memory")?.tokens)
+    .toBe(entry.context?.categories.find((item) => item.kind === "messages")?.tokens)
+  expect(await fs.readFile(path.join(dir, "ses_sources.jsonl"), "utf8")).not.toContain(recalled)
 })
 
 test("keeps a session's trajectory however long it has sat untouched", async () => {

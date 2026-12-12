@@ -88,6 +88,13 @@ impl session_view::TimelineHost for App {
     fn retry_turn_diff(&mut self, session: &str, from: &str) {
         self.turn_diffs.retry(session, from);
     }
+    fn can_comment_turn_diff(&self) -> bool {
+        matches!(*self.route, Route::Session { .. })
+    }
+    fn comment_turn_diff(&mut self, subject: &str, line: &str, tx: &mut Tx) {
+        let source = opencode_kit::quote::source(subject, "code", subject);
+        crate::quote::quote_selected_from(self, line, source, true, None, tx);
+    }
     fn lane_align(&self) -> session_view::jump::Align {
         match self.settings.background_activity {
             settings::BackgroundActivity::Center => session_view::jump::Align::Center,

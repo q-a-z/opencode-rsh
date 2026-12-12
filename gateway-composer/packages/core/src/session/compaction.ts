@@ -142,13 +142,14 @@ const UNKNOWN_WINDOW = 200_000
 const SUMMARY_OUTPUT_FLOOR = 32_000
 /**
  * How far one exchange of a summary transcript is shortened, in the order the levels apply: whole; tool outputs cut;
- * tool outputs left out and tool inputs cut; only the user's text, cut; omitted.
+ * routine tool outputs left out and tool inputs cut; only the user's text; that text clipped; omitted.
  */
 const OUTPUTS_CLIPPED = 1
 const OUTPUTS_REMOVED = 2
-const USER_ONLY = 3
-const OMITTED = 4
-const TRANSCRIPT_LEVELS = [0, OUTPUTS_CLIPPED, OUTPUTS_REMOVED, USER_ONLY, OMITTED]
+const USER_TEXT = 3
+const USER_CLIPPED = 4
+const OMITTED = 5
+const TRANSCRIPT_LEVELS = [0, OUTPUTS_CLIPPED, OUTPUTS_REMOVED, USER_TEXT, USER_CLIPPED, OMITTED]
 /** Characters kept, from the start and end, of a cut tool input, tool output, or user message. */
 const TRANSCRIPT_CLIP = 2_000
 const IMAGE_TOKEN_ESTIMATE = 1_500
@@ -798,20 +799,27 @@ export const layer = Layer.effect(
         estimateRequest({ system: request.system, tools: [], messages: lead }) -
         Token.estimate(note(exchanges.length))
 
+      const costs = exchanges.map((renders) => renders.map(size))
       const levels = exchanges.map(() => 0)
-      let total = exchanges.reduce((sum, renders) => sum + size(renders[0]), 0)
+      let total = costs.reduce((sum, renders) => sum + renders[0], 0)
       const newest = exchanges.length - 1
-      for (const level of TRANSCRIPT_LEVELS.slice(1)) {
-        for (let index = 0; index < exchanges.length && total > room; index++) {
-          // The newest exchange is what the summary most needs; it is shortened but never left out.
-          if (index === newest && !exchanges[index][level]) continue
-          total += size(exchanges[index][level]) - size(exchanges[index][levels[index]])
-          levels[index] = level
-        }
+      const shorten = (index: number, level: number) => {
+        const renders = exchanges[index]
+        if (total <= room || (index === newest && !renders[level])) return
+        const saved = costs[index][levels[index]] - costs[index][level]
+        if (saved <= 0) return
+        total -= saved
+        levels[index] = level
       }
+      for (const level of TRANSCRIPT_LEVELS.slice(1)) {
+        for (let index = 0; index < newest; index++) shorten(index, level)
+        // Keep the latest user text whole while there is older text to shorten or drop.
+        if (level <= USER_TEXT) shorten(newest, level)
+      }
+      shorten(newest, USER_CLIPPED)
       if (total > room) return undefined
 
-      // Includes exchanges with no user text, which are already gone at `USER_ONLY`.
+      // Includes exchanges with no user text, which can disappear at `USER_TEXT`.
       const omitted = levels.filter((level, index) => !exchanges[index][level]).length
       const text = exchanges
         .map((renders, index) => renders[levels[index]])
@@ -1133,15 +1141,15 @@ const oldestToDrop = <T>(items: ReadonlyArray<T>, size: (item: T) => number, bud
 /** One request message as transcript lines at a shortening level. Empty for what that level leaves out. */
 const flattenMessage = (message: Message, level: number) => {
   if (message.role === "system" || level === OMITTED) return ""
-  if (level >= USER_ONLY && message.role !== "user") return ""
+  if (level >= USER_TEXT && message.role !== "user") return ""
   return message.content
     .flatMap((part) => {
       if (part.type === "text") {
         if (!part.text) return []
-        const text = level >= USER_ONLY ? clip(part.text) : part.text
+        const text = level >= USER_CLIPPED ? clip(part.text) : part.text
         return [`[${message.role === "user" ? "User" : "Assistant"}]: ${text}`]
       }
-      if (level >= USER_ONLY) return []
+      if (level >= USER_TEXT) return []
       if (part.type === "media") return [`[${part.media.mediaType} omitted]`]
       if (part.type === "tool-call") {
         const input = JSON.stringify(part.input) ?? ""
@@ -1150,7 +1158,7 @@ const flattenMessage = (message: Message, level: number) => {
       if (part.type !== "tool-result") return []
       const result = part.result
       const label = result.type === "error" ? "Tool error" : "Tool result"
-      if (level >= OUTPUTS_REMOVED) return [`[${label} omitted]`]
+      if (level >= OUTPUTS_REMOVED && result.type !== "error") return [`[${label} omitted]`]
       const output =
         result.type === "content"
           ? SessionRecentText.serializeToolContent(result.value)

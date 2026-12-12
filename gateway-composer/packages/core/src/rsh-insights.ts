@@ -6,6 +6,7 @@ import type { LLMRequest } from "@opencode/ai/effect"
 import { TrajectoryEntry, type ContextEstimate } from "@opencode/schema/rsh-insights"
 import type { TokenUsage } from "@opencode/schema/token-usage"
 import { Clock, Effect, Exit, Schema } from "effect"
+import { Token } from "./util/token.js"
 
 // A live session writes one row per step, title, generate and compaction, so a file has to bound
 // itself: past 2 MiB it is pruned back to the megabyte the reader actually looks at. Nothing ages out
@@ -60,14 +61,23 @@ async function recordTrajectory(sessionID: string, entry: Omit<TrajectoryEntry, 
   await prune(file)
 }
 
+const sources = new WeakMap<LLMRequest, { policy: number; memory: number; checkpoint?: string }>()
+
+export function markContextSources(request: LLMRequest, policy: number, recallText?: string, checkpoint?: string) {
+  const memory = recallText === undefined ? -1 : request.messages.findLastIndex((message) =>
+    message.role === "user" && message.id === undefined && message.content.length === 1 &&
+    message.content[0]?.type === "text" && message.content[0].text === recallText)
+  sources.set(request, { policy, memory, checkpoint })
+}
+
 function estimate(request: LLMRequest): ContextEstimate {
   const totals = new Map<ContextEstimate["largest"][number]["kind"], number>()
   const largest: ContextEstimate["largest"][number][] = []
   const callMessages = new Map<string, string>()
   let media = 0
 
-  const add = (kind: ContextEstimate["largest"][number]["kind"], label: string, chars: number, id: string | null) => {
-    const tokens = Math.ceil(chars / 4)
+  const add = (kind: ContextEstimate["largest"][number]["kind"], label: string, value: string, id: string | null) => {
+    const tokens = value ? Token.estimate(value) : 0
     if (!tokens) return
     totals.set(kind, (totals.get(kind) ?? 0) + tokens)
     if (largest.length >= 12 && tokens <= largest[largest.length - 1]!.tokens) return
@@ -76,31 +86,44 @@ function estimate(request: LLMRequest): ContextEstimate {
     if (largest.length > 12) largest.pop()
   }
 
-  for (const message of request.messages) {
+  const source = sources.get(request)
+  for (const [index, part] of (request.system ?? []).entries()) {
+    const experimental = part.metadata?.experimental
+    const instructions = typeof experimental === "object" && experimental !== null && "instructions" in experimental
+    const kind = index === source?.policy ? "policy" : instructions ? "instructions" : "system"
+    add(kind, kind, part.text, null)
+  }
+  for (const [index, message] of request.messages.entries()) {
     for (const part of message.content) {
       if (part.type === "media") media++
-      if (part.type === "text") add(message.role === "system" ? "system" : "messages", message.role, part.text.length, message.id ?? null)
-      if (part.type === "reasoning") add("messages", "reasoning", part.text.length, message.id ?? null)
+      if (part.type === "text") {
+        const kind = index === source?.memory ? "memory"
+          : source?.checkpoint !== undefined && message.id === source.checkpoint ? "checkpoint"
+          : message.role === "system" ? "system" : "messages"
+        add(kind, kind === "memory" ? "memory recall" : message.role, part.text, message.id ?? null)
+      }
+      if (part.type === "compaction") add("checkpoint", "compaction", JSON.stringify(part), message.id ?? null)
+      if (part.type === "reasoning") add("messages", "reasoning", part.text, message.id ?? null)
       if (part.type === "tool-call") {
         if (message.id) callMessages.set(part.id, message.id)
-        add("tool history", part.name, JSON.stringify(part.input)?.length ?? 0, message.id ?? null)
+        add("tool history", part.name, JSON.stringify(part.input) ?? "", message.id ?? null)
       }
       if (part.type === "tool-result") {
         const result = part.result
-        const chars = result.type === "content"
-          ? result.value.reduce((sum, item) => {
+        const output = result.type === "content"
+          ? result.value.map((item) => {
               if (item.type !== "text") media++
-              return sum + (item.type === "text" ? item.text.length : 0)
-            }, 0)
-          : JSON.stringify(result)?.length ?? 0
-        add("tool history", part.name, chars, message.id ?? callMessages.get(part.id) ?? null)
+              return item.type === "text" ? item.text : ""
+            }).join("\n")
+          : typeof result.value === "string" ? result.value : JSON.stringify(result.value) ?? ""
+        add("tool history", part.name, output, message.id ?? callMessages.get(part.id) ?? null)
       }
     }
     for (const tool of ("tools" in message ? message.tools?.add ?? [] : [])) {
-      add("tool definitions", tool.name, JSON.stringify(tool).length, null)
+      add("tool definitions", tool.name, JSON.stringify(tool), null)
     }
   }
-  for (const tool of request.tools) add("tool definitions", tool.name, JSON.stringify(tool).length, null)
+  for (const tool of request.tools) add("tool definitions", tool.name, JSON.stringify(tool), null)
   return { categories: [...totals].map(([kind, tokens]) => ({ id: null, kind, label: kind, tokens })), largest, media }
 }
 
@@ -130,7 +153,7 @@ export function trackTrajectory<A, E, R>(
         status: Exit.hasInterrupts(exit) ? "interrupted" : Exit.isFailure(exit) || info.failed?.() ? "failed" : "completed",
         messages: info.request.messages.slice(-256).map((message) => message.role),
         tools: info.request.tools.slice(0, 256).map((tool) => tool.name),
-        ...(info.kind === "step" ? { context: estimate(info.request) } : {}),
+        ...(info.kind === "step" || info.kind === "compaction" ? { context: estimate(info.request) } : {}),
         tokens: info.tokens(exit) ?? { input: 0, output: 0, reasoning: 0, cache: { read: 0, write: 0 } },
       })).pipe(Effect.catch(() => Effect.logDebug("Could not write RSH trajectory")))
     })))

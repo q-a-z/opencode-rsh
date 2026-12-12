@@ -1,6 +1,36 @@
 --!strict
 local ui = require("@opencode/ui")
 
+local contextTitles: { [string]: string } = {
+    system = "System and harness",
+    policy = "Policy",
+    instructions = "Session instructions",
+    memory = "Recalled memory",
+    checkpoint = "Compaction checkpoint",
+    messages = "Conversation",
+    ["tool history"] = "Tool calls and results",
+    ["tool definitions"] = "Tool definitions",
+}
+
+local function contextRows(context: any): { UiNode }
+    if not context then
+        return { ui.text("Context breakdown unavailable for this call.", { wrap = true, color = "text-weak" }) }
+    end
+    local categories = table.clone(context.categories)
+    table.sort(categories, function(a, b) return a.tokens > b.tokens end)
+    local rows: { UiNode } = {
+        ui.text("Context breakdown · estimated tokens", { weight = "semibold", wrap = true }),
+    }
+    for _, part in categories do
+        local title = contextTitles[part.kind] or part.label
+        table.insert(rows, ui.text(`{title} · {part.tokens}`, { wrap = true }))
+    end
+    if context.media > 0 then
+        table.insert(rows, ui.text(`Media items outside the text estimate: {context.media}`, { wrap = true, color = "text-weak" }))
+    end
+    return rows
+end
+
 local function mount(ctx: WindowContext)
     local Server = ctx:GetService("Server")
     local Servers = ctx:GetService("Servers")
@@ -64,7 +94,8 @@ local function mount(ctx: WindowContext)
                         ui.button({ key = `rsh-trajectory-details-{item.id}`, text = if expanded[item.id] then "Hide" else "Details",
                             onPress = view:Handler(function() expanded[item.id] = not expanded[item.id]; changed:Fire() end) })),
                     if expanded[item.id] then ui.col({ w = "full", gap = 4, px = 12, pb = 8 }, {
-                        ui.text(`Input {usage.input} · Output {usage.output} · Cached {usage.cache.read} · Reasoning {usage.reasoning}`, { wrap = true }),
+                        ui.text(`Provider usage · Input {usage.input} · Output {usage.output} · Cache read {usage.cache.read} · Cache write {usage.cache.write} · Reasoning {usage.reasoning}`, { wrap = true }),
+                        ui.col({ w = "full", gap = 2 }, contextRows(item.context)),
                         ui.text("Messages: " .. table.concat(item.messages, ", "), { wrap = true, color = "text-weak" }),
                         ui.text("Tools: " .. table.concat(item.tools, ", "), { wrap = true, color = "text-weak" }),
                     }) else nil,

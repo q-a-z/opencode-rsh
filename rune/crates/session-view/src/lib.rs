@@ -528,6 +528,10 @@ pub trait TimelineHost: Sized + 'static {
     }
     /// Loads that diff again after a failure.
     fn retry_turn_diff(&mut self, _session: &str, _from: &str) {}
+    fn can_comment_turn_diff(&self) -> bool {
+        false
+    }
+    fn comment_turn_diff(&mut self, _source: &str, _line: &str, _tx: &mut rune::Tx) {}
     /// The key of the pane the timeline scrolls in, header and composer included: Desktop's
     /// timeline viewport runs under both, and Jump to latest shows past its height from the end.
     /// Rune measures it as the timeline scrolls, so no view reads it. None: the timeline's own.

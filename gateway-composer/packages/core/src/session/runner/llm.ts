@@ -317,6 +317,8 @@ const layer = Layer.effect(
             tools: loaded.tools,
             system: transcript.system,
             interactivePolicy: prompts.policy ?? SessionSystemPrompt.policy,
+            recalledMemory: recalled?.text,
+            checkpointID: loaded.messages.findLast((message) => message.type === "compaction" && message.status === "completed")?.id,
             messages: stepLimitReached
               ? [...messages, Message.assistant(MAX_STEPS_PROMPT)]
               : messages,

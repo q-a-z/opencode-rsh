@@ -12,6 +12,7 @@
 
 | Образ | Основа | Notes |
 | --- | --- | --- |
+| `OpenCode-RSH-0.0.22-macos-arm64-RSH.dmg` | gateway `2.4.5-rsh.17` | [Release notes 0.0.22](RELEASE-NOTES-0.0.22-RSH.md) |
 | `OpenCode-RSH-0.0.21-macos-arm64-RSH.dmg` | gateway `2.4.5-rsh.16` | [Release notes 0.0.21](RELEASE-NOTES-0.0.21-RSH.md) |
 | `OpenCode-RSH-0.0.20-macos-arm64-RSH.dmg` | gateway `2.4.5-rsh.15` | [Release notes 0.0.20](RELEASE-NOTES-0.0.20-RSH.md) |
 | `OpenCode-RSH-0.0.19-macos-arm64-RSH.dmg` | gateway `2.4.5-rsh.15` | [Release notes 0.0.19](RELEASE-NOTES-0.0.19-RSH.md) |
@@ -37,16 +38,16 @@
 Образ собирается из каталога Rune; без `OPENCODE_RSH_CLI_BINARY` в бандл не попадёт gateway, без
 двух `OPENCODE_RSH_MEMORY_*` — процесс памяти и ONNX-модель:
 
-В этом выпуске используется gateway `2.4.5-rsh.16`.
+В этом выпуске используется gateway `2.4.5-rsh.17`.
 
 ```sh
-export OPENCODE_RUNE_VERSION=0.0.21 OPENCODE_RUNE_BUILD_CHANNEL=RSH
-export OPENCODE_RSH_CLI_BINARY=rsh2-dev/artifacts/gateway-0.0.21/cli-darwin-arm64/bin/opencode-rsh
+export OPENCODE_RUNE_VERSION=0.0.22 OPENCODE_RUNE_BUILD_CHANNEL=RSH
+export OPENCODE_RSH_CLI_BINARY=rsh2-dev/artifacts/gateway-0.0.22/cli-darwin-arm64/bin/opencode-rsh
 export OPENCODE_RSH_MEMORY_BINARY=../graph-memory/target/release/opencode-rsh-memory
 export OPENCODE_RSH_MEMORY_MODEL='/Applications/OpenCode RSH.app/Contents/Resources/assets/models/multilingual-minilm-l12-v2'
 export DYLD_LIBRARY_PATH="$HOME/.rustup/toolchains/1.99.1-aarch64-apple-darwin/lib"
 export PATH="$PWD/target/tmp/bin:$PATH"   # shim mktemp, см. ниже
-TMPDIR="$PWD/target/tmp" apps/desktop/scripts/build-app.sh rsh2-dev/artifacts/release-0.0.21
+TMPDIR="$PWD/target/tmp" apps/desktop/scripts/build-app.sh rsh2-dev/artifacts/release-0.0.22
 ```
 
 В среде, где `mktemp` пишет только в недоступный `/var/folders/…/T/` (маковский `mktemp` не слушает
@@ -56,8 +57,8 @@ order-файл — exe линкуется без раскладки функци
 без него rustc не может вынести символы и оставляет их в exe (116 МБ вместо 103 МБ плюс dSYM-архив).
 Без `OPENCODE_RUNE_BUILD_CHANNEL` `--version` печатает `(local)`.
 
-Затем `rsh2-dev/artifacts/release-0.0.21/OpenCode RSH.app` подписывается ad-hoc (`codesign --force --deep --sign -`)
-и упаковывается с `OPENCODE_RSH_APP=rsh2-dev/artifacts/release-0.0.21/OpenCode\ RSH.app zsh rsh2-dev/make-dmg.sh` — `hdiutil create -fs APFS -format ULFO -volname
+Затем `rsh2-dev/artifacts/release-0.0.22/OpenCode RSH.app` подписывается ad-hoc (`codesign --force --deep --sign -`)
+и упаковывается с `OPENCODE_RSH_APP=rsh2-dev/artifacts/release-0.0.22/OpenCode\ RSH.app zsh rsh2-dev/make-dmg.sh` — `hdiutil create -fs APFS -format ULFO -volname
 OpenCode-RSH -srcfolder <staging>`, где в `<staging>` лежат `OpenCode RSH.app` и symlink `Applications`
 (если указать makehybrid/create источник = сам бандл, на томе окажется голый `Contents`).
 

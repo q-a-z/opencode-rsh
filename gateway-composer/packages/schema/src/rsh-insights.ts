@@ -3,7 +3,9 @@ import { TokenUsage } from "./token-usage.js"
 
 export const ContextItem = Schema.Struct({
   id: Schema.NullOr(Schema.String),
-  kind: Schema.Literals(["system", "messages", "tool history", "tool definitions"]),
+  kind: Schema.Literals([
+    "system", "policy", "instructions", "memory", "checkpoint", "messages", "tool history", "tool definitions",
+  ]),
   label: Schema.String,
   tokens: Schema.Int,
 })
