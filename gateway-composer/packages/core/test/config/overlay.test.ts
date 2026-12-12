@@ -128,6 +128,33 @@ const load = (directory: string) =>
   })
 
 describe("project overlay config directory", () => {
+  it.live("takes the instruction policy only from personal project settings", () =>
+    Effect.gen(function* () {
+      const first = yield* tmpdirScoped()
+      const second = yield* tmpdirScoped()
+      const locations = yield* LocationServiceMap.Service
+      const inProject = (directory: string) => locations.get(Location.Ref.make({ directory: AbsolutePath.make(directory) }))
+      yield* write(path.join(first.path, "opencode-rsh.json"), JSON.stringify({ ignore_external_instructions: false }))
+      yield* write(path.join(second.path, "opencode-rsh.json"), JSON.stringify({ ignore_external_instructions: true }))
+      const policy = Config.Service.use((config) => config.ignoreExternalInstructions!())
+      expect(yield* policy.pipe(Effect.provide(inProject(first.path)))).toBe(false)
+      expect(yield* policy.pipe(Effect.provide(inProject(second.path)))).toBe(false)
+
+      yield* Config.Service.use((config) => config.editSettings!("project", {
+        section: "project",
+        values: { ignore_external_instructions: true },
+      })).pipe(Effect.provide(inProject(first.path)))
+      expect(yield* policy.pipe(Effect.provide(inProject(first.path)))).toBe(true)
+      expect(yield* policy.pipe(Effect.provide(inProject(second.path)))).toBe(false)
+
+      yield* Config.Service.use((config) => config.editSettings!("project", {
+        section: "project",
+        values: {},
+      })).pipe(Effect.provide(inProject(first.path)))
+      expect(yield* policy.pipe(Effect.provide(inProject(first.path)))).toBe(false)
+    }),
+  )
+
   it.live("loads skills, agents and config for its project only and wins over the repo", () =>
     Effect.gen(function* () {
       const repo = yield* tmpdirScoped()

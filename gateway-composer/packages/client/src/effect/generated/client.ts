@@ -943,6 +943,7 @@ const EndpointExperimentalSessionRshComposerPatch =
           caveman: input["caveman"],
           leanCode: input["leanCode"],
           quietTools: input["quietTools"],
+          ignoreExternalInstructions: input["ignoreExternalInstructions"],
           budgetToolOutput: input["budgetToolOutput"],
           rtk: input["rtk"],
         },

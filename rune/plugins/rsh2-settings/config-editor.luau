@@ -497,6 +497,7 @@ local function mount(ctx: WindowContext)
                     if trim(line) ~= "" then table.insert(items, trim(line)) end
                 end
                 return {
+                    ignore_external_instructions = if form.ignore_external_instructions == true then true else nil,
                     instructions = if #items > 0 then items else nil,
                     references = orNil(form.references),
                     commands = orNil(form.commands),
@@ -631,9 +632,23 @@ local function mount(ctx: WindowContext)
                         field("max_lines", "Maximum output lines", "Gateway default"),
                         field("max_bytes", "Maximum output bytes", "Gateway default"),
                     }) else nil,
+                    if ready and id == "project" then ui.settingsList({ title = "Instruction policy" }, {
+                        ui.settingsRow({
+                            id = "cfg-ignore-external-instructions",
+                            title = "Ignore external instructions",
+                            description = "All sessions in this project skip AGENTS.md, CLAUDE.md and configured instruction files or URLs.",
+                        }, ui.switch({
+                            key = "rsh2-config-ignore-external-instructions", label = "Ignore external instructions",
+                            checked = form.ignore_external_instructions == true, disabled = disabled,
+                            onChange = view:Handler(function(event: any)
+                                form.ignore_external_instructions = event.checked == true; signal:Fire()
+                            end),
+                        })),
+                    }) else nil,
                     if ready and id == "project" then ui.col({ w = "full", gap = 6 }, {
                         ui.text("Instructions"),
-                        ui.text("One file or URL per line, added to every prompt in this project.", { wrap = true, color = "text-weak" }),
+                        ui.text("One file or URL per line. These sources apply when external instructions are allowed.",
+                            { wrap = true, color = "text-weak" }),
                         ui.field({ key = "rsh2-config-instructions", label = "Instructions", w = "full", h = 96,
                             multiline = true, mono = true, editor = inputs.instructions,
                             placeholder = "./AGENTS.md", disabled = disabled }),

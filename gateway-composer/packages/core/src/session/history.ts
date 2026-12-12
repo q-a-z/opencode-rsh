@@ -8,6 +8,7 @@ import { DatabaseBatch } from "../database/batch.js"
 import { MessageDecodeError } from "./error.js"
 import { SessionMessage } from "./message.js"
 import type { SessionSchema } from "./schema.js"
+import { guidance, isDiscoveryMessage } from "./external-instructions.js"
 import { Instructions } from "../instructions/index.js"
 import { InstructionState } from "./instruction-state.js"
 import { SessionBlob } from "./blob.js"
@@ -287,18 +288,30 @@ export const load = Effect.fn("SessionHistory.load")(function* (
   return (yield* messageEntries(db, sessionID, boundary)).map((entry) => entry.message)
 })
 
+const modelInitial = (initial: ReadonlyArray<Instructions.Rendered>, ignore: boolean) =>
+  ignore ? [guidance, ...initial] : initial
+
+const modelEntries = (db: DatabaseService, sessionID: SessionSchema.ID, boundary: Boundary, ignore: boolean) =>
+  messageEntries(db, sessionID, ignore ? "local" : boundary).pipe(
+    Effect.map((entries) => ignore ? entries.filter(({ message }) => !isDiscoveryMessage(message)) : entries),
+  )
+
 export const entriesForRunner = Effect.fn("SessionHistory.entriesForRunner")(function* (
   db: DatabaseService,
   sessionID: SessionSchema.ID,
   instructions: Instructions.List,
   boundary: Boundary,
+  ignoreExternalInstructions = false,
 ) {
   return yield* db
     .transaction(() =>
       Effect.gen(function* () {
-        const messages = yield* messageEntries(db, sessionID, boundary)
+        const messages = yield* modelEntries(db, sessionID, boundary, ignoreExternalInstructions)
         return {
-          initial: yield* InstructionState.initial(db, sessionID, instructions),
+          initial: modelInitial(
+            yield* InstructionState.initial(db, sessionID, instructions, ignoreExternalInstructions),
+            ignoreExternalInstructions,
+          ),
           entries: messages,
         }
       }),
@@ -311,20 +324,21 @@ export const preview = Effect.fn("SessionHistory.preview")(function* (
   sessionID: SessionSchema.ID,
   instructions: Instructions.List,
   boundary: Boundary,
+  ignoreExternalInstructions = false,
 ) {
   const observed = yield* Instructions.read(instructions)
   return yield* db
     .transaction(() =>
       Effect.gen(function* () {
-        const messages = yield* messageEntries(db, sessionID, boundary)
+        const messages = yield* modelEntries(db, sessionID, boundary, ignoreExternalInstructions)
         // An active assistant may contain an unresolved tool call, so only preview the settled prefix.
         const unsettled = messages.findIndex(
           (entry) => entry.message.type === "assistant" && entry.message.time.completed === undefined,
         )
         const settled = unsettled === -1 ? messages : messages.slice(0, unsettled)
-        const assembled = yield* InstructionState.preview(db, sessionID, instructions, observed)
+        const assembled = yield* InstructionState.preview(db, sessionID, instructions, observed, ignoreExternalInstructions)
         return {
-          initial: assembled.initial,
+          initial: modelInitial(assembled.initial, ignoreExternalInstructions),
           messages: settled.map((entry) => entry.message),
           instructionUpdate: assembled.update,
         }

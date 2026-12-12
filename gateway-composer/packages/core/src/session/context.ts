@@ -1,5 +1,7 @@
 export * as SessionContext from "./context.js"
 
+import { Config } from "../config.js"
+import { ignored } from "./external-instructions.js"
 import { Model } from "../model.js"
 import { Permission } from "../permission.js"
 import { Context, Effect, Layer } from "effect"
@@ -45,11 +47,13 @@ import { ThinkingSignature } from "./thinking-signature.js"
 export interface Selection {
   readonly session: SessionSchema.Info
   readonly agent: Agent.Selection & { readonly info: Agent.Info }
+  readonly ignoreExternalInstructions?: boolean
   readonly instructions: Instructions.List
   readonly tools: Tool.Snapshot
 }
 
 export interface Loaded {
+  readonly ignoreExternalInstructions?: boolean
   readonly session: SessionSchema.Info
   readonly agent: Agent.Selection & { readonly info: Agent.Info }
   readonly model: SessionRunnerModel.Resolved
@@ -91,6 +95,7 @@ export class Service extends Context.Service<Service, Interface>()("@opencode/Se
 const layer = Layer.effect(
   Service,
   Effect.gen(function* () {
+    const config = yield* Config.Service
     const agents = yield* Agent.Service
     const builtins = yield* InstructionBuiltIns.Service
     const model = yield* Model.Service
@@ -198,12 +203,13 @@ const layer = Layer.effect(
         // An agent that can't run `execute` (such as explore) keeps every tool direct, so give it the flag-off policy.
         tools: modelTools({ model: policyModel, websearch: hasWebSearch, fullCodeMode: mode.full }),
       })
+      const ignoreExternalInstructions = yield* ignored(config, store, session)
       const cwd = yield* sessionCwd.current(session.id)
       const loaded = yield* Effect.all(
         {
           builtins: builtins.load({ cwd: cwd && SessionCwd.describe(cwd, environment.id) }),
-          cwd: cwdInstructions.load(cwd, session.id),
-          discovery: discovery.load(),
+          cwd: ignoreExternalInstructions ? Effect.succeed([]) : cwdInstructions.load(cwd, session.id),
+          discovery: ignoreExternalInstructions ? Effect.succeed([]) : discovery.load(),
           skills: skillInstructions.load(policy),
           references: referenceInstructions.load(),
           mcp: mcpInstructions.load(tools),
@@ -214,6 +220,7 @@ const layer = Layer.effect(
       )
       return {
         session,
+        ignoreExternalInstructions,
         agent: { ...agent, info: agent.info },
         // Ordered from most to least shared across sessions so the baseline stays a reusable
         // prompt-cache prefix: user-level catalog and guidance, then project instructions, then
@@ -246,9 +253,11 @@ const layer = Layer.effect(
         selection.session.id,
         selection.instructions,
         model.ref,
+        selection.ignoreExternalInstructions,
       )
       return {
         session: selection.session,
+        ignoreExternalInstructions: selection.ignoreExternalInstructions,
         agent: selection.agent,
         model,
         initial: history.initial,
@@ -283,6 +292,7 @@ export const node = makeLocationNode({
     Agent.node,
     CodeModeAgents.node,
     CodeModeApi.node,
+    Config.node,
     Model.node,
     Database.node,
     Environment.node,

@@ -215,6 +215,7 @@ export const makeSessionGroup = <I extends HttpApiMiddleware.AnyId, S, FormI ext
           caveman: Schema.optionalKey(Schema.Boolean),
           leanCode: Schema.optionalKey(Schema.Boolean),
           quietTools: Schema.optionalKey(Schema.Boolean),
+          ignoreExternalInstructions: Schema.optionalKey(Schema.Boolean),
           budgetToolOutput: Schema.optionalKey(Schema.Boolean),
           rtk: Schema.optionalKey(Schema.Boolean),
         }),

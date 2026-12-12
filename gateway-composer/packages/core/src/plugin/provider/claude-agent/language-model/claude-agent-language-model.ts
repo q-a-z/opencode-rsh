@@ -50,9 +50,10 @@ export class Model implements LanguageModelV3 {
     const effort = parseEffort(settings?.effort)
     const primary = kind === "primary"
     const branch = kind === "generate" || kind === "compaction"
-    const sessionID = primary ? session : undefined
+    const filtered = headers[RequestKind.FILTERED_CONTEXT_HEADER] === "true"
+    const sessionID = !filtered && primary ? session : undefined
     // Conversation branches copy their source session and keep the Claude prompt. OpenCode supplies their task as user input.
-    const sourceID = primary ? headers[RequestKind.FORK_HEADER] : branch ? session : undefined
+    const sourceID = filtered ? undefined : primary ? headers[RequestKind.FORK_HEADER] : branch ? session : undefined
     // Branches offer the chat's tools and system prompt so Claude reuses the chat's prompt cache.
     const offered = primary || branch ? tools : []
     const convert = ConvertClaudeStream.make(offered)

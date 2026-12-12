@@ -12,6 +12,9 @@ import { EnvironmentPath } from "../environment/path.js"
 import type { FileAccess } from "../file-access.js"
 import { InstructionDiscovery } from "../instruction-discovery.js"
 import { Instructions } from "../instructions/index.js"
+import { Config } from "../config.js"
+import { ignored } from "./external-instructions.js"
+import { SessionStore } from "./store.js"
 import { Location } from "../location.js"
 import { SessionEvent } from "./event.js"
 import { MessageDecodeError } from "./error.js"
@@ -117,6 +120,8 @@ const layer = Layer.effect(
   Effect.gen(function* () {
     const bus = yield* Bus.Service
     const database = yield* Database.Service
+    const config = yield* Config.Service
+    const store = yield* SessionStore.Service
     const environment = yield* Environment.Service
     const fs = yield* FSUtil.Service
     const location = yield* Location.Service
@@ -127,6 +132,8 @@ const layer = Layer.effect(
     const inFlight = yield* Ref.make<Map<SessionSchema.ID, Set<string>>>(new Map())
 
     const discover = Effect.fn("SessionInstructions.discover")(function* (input: Parameters<Interface["discover"]>[0]) {
+      const session = yield* store.get(input.sessionID)
+      if (session && (yield* ignored(config, store, session))) return
       const targetEnv = input.target.environment
       // Skip external reads on this Location's environment; paired-machine reads still walk their ancestors.
       if (targetEnv.id === environment.id && input.target.externalDirectory !== undefined) return
@@ -275,5 +282,5 @@ function describePath(root: string, filepath: string, rules: PlatformPath) {
 export const node = makeLocationNode({
   service: Service,
   layer,
-  deps: [Bus.node, Database.node, Environment.node, FSUtil.node, Location.node],
+  deps: [Bus.node, Config.node, Database.node, Environment.node, FSUtil.node, Location.node, SessionStore.node],
 })

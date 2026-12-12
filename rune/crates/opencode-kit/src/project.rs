@@ -23,6 +23,7 @@ pub struct LocationInfo {
     pub rsh_composer: Option<bool>,
     pub sampling_profiles: bool,
     pub turn_output_budget: bool,
+    pub ignore_external_instructions: bool,
 }
 
 fn str_of(v: &Value) -> String {
@@ -149,6 +150,7 @@ pub fn parse_location(v: &Value) -> Option<LocationInfo> {
         project_directory: if project_directory.is_empty() { canonical.clone() } else { project_directory },
         canonical,
         rsh_composer: v["rshComposer"]["rtk"].as_bool(),
+        ignore_external_instructions: v["rshComposer"]["ignoreExternalInstructions"].as_bool().unwrap_or(false),
         sampling_profiles: v["rshComposer"]["samplingProfiles"].as_bool().unwrap_or(false),
         turn_output_budget: v["rshComposer"]["turnOutputBudget"].as_bool().unwrap_or(false),
     })

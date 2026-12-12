@@ -65,6 +65,7 @@ export interface Interface {
   readonly changes: () => Stream.Stream<Watcher.Update>
   /** Updates supported global config fields while preserving unrelated JSONC content. */
   readonly update?: (patch: Patch) => Effect.Effect<void, FSUtil.Error>
+  readonly ignoreExternalInstructions?: () => Effect.Effect<boolean>
   readonly editSettings?: (scope: SettingsEditor.Scope, edit?: SettingsEdit) => Effect.Effect<unknown, Error>
   /**
    * Replaces, or clears with `undefined`, the document an integration connection contributes. It loads right after
@@ -424,6 +425,7 @@ export const layer = (options?: Options) =>
         const effective = overlay ? { ...sources, project: [...sources.project, overlay] } : sources
         return {
           integrationResults: new Map(integrated.map((result) => [result.document.integrationID, result])),
+          ignoreExternalInstructions: editor?.type === "document" && editor.info.ignore_external_instructions === true,
           configs: [
             ...below,
             ...(overlay?.present && overlayEnabled ? yield* loadDirectory(overlay.path, references).pipe(Effect.orDie) : []),
@@ -436,7 +438,7 @@ export const layer = (options?: Options) =>
       })
 
       const initial = yield* ConfigDiscovery.discover(options)
-      let { configs, isInput, sources, integrationResults } = yield* load(initial)
+      let { configs, isInput, sources, integrationResults, ignoreExternalInstructions } = yield* load(initial)
       const updates = yield* PubSub.unbounded<Watcher.Update>()
       const reloads = yield* PubSub.sliding<void>(1)
       // Readiness rescans recover writes made before a watch attached.
@@ -472,6 +474,7 @@ export const layer = (options?: Options) =>
 
       const reloadUnlocked = Effect.fn("Config.reload")(function* () {
         const next = yield* load(yield* ConfigDiscovery.discover(options))
+        ignoreExternalInstructions = next.ignoreExternalInstructions
         isInput = next.isInput
         integrationResults = next.integrationResults
         yield* reconcile(next.sources)
@@ -597,6 +600,7 @@ export const layer = (options?: Options) =>
         changes: () => Stream.fromPubSub(updates),
         update,
         editSettings,
+        ignoreExternalInstructions: () => Effect.sync(() => ignoreExternalInstructions),
         integration: Effect.fn("Config.integration")(
           function* (integrationID, document) {
             if (!isDeepStrictEqual(integrations.get(integrationID), document)) {

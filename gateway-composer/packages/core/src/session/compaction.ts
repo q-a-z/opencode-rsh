@@ -320,7 +320,7 @@ export const layer = Layer.effect(
         return { status: "skipped" }
       const held = precomputed.get(context.session.id)
       precomputed.delete(context.session.id)
-      const native = context.model.compaction?.type === "native"
+      const native = !context.ignoreExternalInstructions && context.model.compaction?.type === "native"
       const model = yield* selectModel(context, settings.buffer, native)
       // The provider just rejected this context, so the estimate ran low; the first attempt already aims below it.
       const budget =
@@ -333,7 +333,7 @@ export const layer = Layer.effect(
       // opens here, before any wait, so a background summary still being written shows as a running compaction.
       if (trigger.reason !== "manual")
         yield* bus.publish(SessionEvent.Compaction.Started, { sessionID: context.session.id, reason: "auto" })
-      const swapped = held ? yield* usePrecomputed(selected, held, budget, native) : undefined
+      const swapped = held && !context.ignoreExternalInstructions ? yield* usePrecomputed(selected, held, budget, native) : undefined
       const compaction = swapped
         ? Effect.succeed(swapped)
         : native
@@ -364,7 +364,7 @@ export const layer = Layer.effect(
       const settings = state.get()
       if (!settings.background || !settings.auto) return
       const context = yield* load
-      if (context.model.compaction?.type === "native") return
+      if (context.ignoreExternalInstructions || context.model.compaction?.type === "native") return
       // An unknown window has an infinite ceiling, which this never reaches. Past the ceiling it still starts: at the
       // end of a turn, the next prompt then swaps it in instead of waiting for a summary.
       const ceiling = calculateCeiling(context.model.limit, settings.buffer)
@@ -907,6 +907,7 @@ export const layer = Layer.effect(
         const base = transcript(context, messages, prompts)
         return yield* requests.compaction({
           session: context.session,
+          ignoreExternalInstructions: context.ignoreExternalInstructions,
           agent: context.agent.id,
           model: context.model,
           tools: context.tools,

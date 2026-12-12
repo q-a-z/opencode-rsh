@@ -11,7 +11,7 @@ export type Section = typeof Section.Type
 export const fields = {
   agents: ["default_agent", "subagent_depth", "agents"],
   context: ["compaction", "tool_output"],
-  project: ["instructions", "references", "commands"],
+  project: ["ignore_external_instructions", "instructions", "references", "commands"],
   extensions: ["lsp", "formatter", "websearch"],
   policies: ["permissions", "agents"],
 } as const
@@ -25,6 +25,7 @@ export const sections = {
   }),
   context: Schema.Struct({ compaction: Config.Info.fields.compaction, tool_output: Config.Info.fields.tool_output }),
   project: Schema.Struct({
+    ignore_external_instructions: Config.Info.fields.ignore_external_instructions,
     instructions: Config.Info.fields.instructions,
     references: Config.Info.fields.references,
     commands: Config.Info.fields.commands,

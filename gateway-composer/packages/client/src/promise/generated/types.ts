@@ -2805,6 +2805,7 @@ export type ConfigEntry =
             subtask?: boolean
           }
         }
+        ignore_external_instructions?: boolean
         instructions?: Array<string>
         references?: {
           [x: string]:
@@ -3695,7 +3696,12 @@ export type LocationGetInput = { readonly location?: { readonly directory?: stri
 export type LocationGetOutput = {
   directory: AbsolutePath
   project: { id: ProjectID; directory: AbsolutePath; canonical: AbsolutePath }
-  rshComposer?: { rtk: boolean; samplingProfiles?: boolean; turnOutputBudget?: boolean }
+  rshComposer?: {
+    rtk: boolean
+    samplingProfiles?: boolean
+    ignoreExternalInstructions?: boolean
+    turnOutputBudget?: boolean
+  }
 }
 
 export type LocationReloadOutput = void
@@ -4331,6 +4337,7 @@ export type ExperimentalSessionRshComposerPatchInput = {
   readonly caveman?: boolean | undefined
   readonly leanCode?: boolean | undefined
   readonly quietTools?: boolean | undefined
+  readonly ignoreExternalInstructions?: boolean | undefined
   readonly budgetToolOutput?: boolean | undefined
   readonly rtk?: boolean | undefined
 }

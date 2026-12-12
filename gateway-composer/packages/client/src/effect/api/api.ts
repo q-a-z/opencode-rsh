@@ -79,6 +79,7 @@ export type LocationGetOutput = {
   readonly rshComposer?: {
     readonly rtk: boolean
     readonly samplingProfiles?: boolean
+    readonly ignoreExternalInstructions?: boolean
     readonly turnOutputBudget?: boolean
   }
 }
@@ -627,6 +628,7 @@ export type ExperimentalSessionRshComposerPatchInput = {
   readonly caveman?: boolean
   readonly leanCode?: boolean
   readonly quietTools?: boolean
+  readonly ignoreExternalInstructions?: boolean
   readonly budgetToolOutput?: boolean
   readonly rtk?: boolean
 }

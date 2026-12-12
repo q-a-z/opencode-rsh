@@ -20,6 +20,7 @@ const Settings = Schema.Struct({
       topP: Schema.Finite.check(Schema.isBetween({ minimum: 0, maximum: 1 })),
     }),
   ),
+  ignoreExternalInstructions: Schema.optionalKey(Schema.Boolean),
   caveman: Schema.optionalKey(Schema.Boolean),
   leanCode: Schema.optionalKey(Schema.Boolean),
   quietTools: Schema.optionalKey(Schema.Boolean),

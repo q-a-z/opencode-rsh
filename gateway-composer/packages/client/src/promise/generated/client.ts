@@ -1216,6 +1216,7 @@ export function make(options: ClientOptions) {
                 caveman: input["caveman"],
                 leanCode: input["leanCode"],
                 quietTools: input["quietTools"],
+                ignoreExternalInstructions: input["ignoreExternalInstructions"],
                 budgetToolOutput: input["budgetToolOutput"],
                 rtk: input["rtk"],
               },

@@ -85,6 +85,10 @@ pub(crate) fn composer_capabilities(s: &App) -> Option<bool> {
 pub(crate) fn supports_sampling_profiles(s: &App) -> bool {
     !s.live() || server_location(s).is_some_and(|location| location.sampling_profiles)
 }
+pub(crate) fn supports_external_instruction_filter(s: &App) -> bool {
+    !s.live() || server_location(s).is_some_and(|location| location.ignore_external_instructions)
+}
+
 pub(crate) fn supports_turn_output_budget(s: &App) -> bool {
     !s.live() || server_location(s).is_some_and(|location| location.turn_output_budget)
 }

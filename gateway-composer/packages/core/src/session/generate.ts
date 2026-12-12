@@ -96,6 +96,7 @@ export const generate = Effect.fn("SessionGenerate.generate")(function* (input: 
             selection.session.id,
             selection.instructions,
             model.ref,
+            selection.ignoreExternalInstructions,
           )
           const transcript = SessionModelRequest.baseTranscript({
             agent: selection.agent.info,
@@ -108,6 +109,7 @@ export const generate = Effect.fn("SessionGenerate.generate")(function* (input: 
           })
           const req = yield* context.request.generate({
             session: selection.session,
+            ignoreExternalInstructions: selection.ignoreExternalInstructions,
             agent: selection.agent.id,
             model,
             tools: input.output === undefined ? selection.tools : outputTools(input.output),

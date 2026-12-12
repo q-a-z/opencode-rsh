@@ -9,6 +9,7 @@ use crate::settings::pages::sampling;
 
 const STORE: &str = "rsh.composer";
 const PERMISSION: &str = "composer-permission";
+const IGNORE_EXTERNAL_INSTRUCTIONS: &str = "ignore-external-instructions";
 const SAVER: &str = "composer-saver";
 
 #[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
@@ -20,6 +21,8 @@ struct Options {
     sampling: Option<String>,
     #[serde(skip_serializing_if = "Option::is_none")]
     sampling_profile: Option<Value>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    ignore_external_instructions: Option<bool>,
     caveman: bool,
     lean_code: bool,
     quiet_tools: bool,
@@ -255,8 +258,23 @@ fn open_permissions(s: &mut App, tx: &mut Tx, modes: &[PermissionMode; 4]) {
             m.item(Item::new(mode.id, mode.name).description(mode.note)
                 .tinted_icon(mode.glyph, mode.ink).radio(value.permission.as_deref() == Some(mode.id)))
         });
+    let menu = if crate::start_location::supports_external_instruction_filter(s) {
+        menu.group("Instruction policy")
+            .item(Item::new(IGNORE_EXTERNAL_INSTRUCTIONS, "Ignore external instructions")
+                .description("For this session. Project settings also apply.")
+                .checked(value.ignore_external_instructions == Some(true)))
+    } else {
+        menu
+    };
     popup::open_drawn(s, menu, PERMISSION, tx, move |s: &mut App, picked, tx| {
         if let Some(mode) = picked {
+            if mode == IGNORE_EXTERNAL_INSTRUCTIONS {
+                let mut options = current(s);
+                let ignore = options.ignore_external_instructions != Some(true);
+                options.ignore_external_instructions = Some(ignore);
+                update(s, options, serde_json::json!({ "ignoreExternalInstructions": ignore }), tx);
+                return;
+            }
             let mut options = current(s);
             if options.permission.as_deref() == Some(mode) { return; }
             options.permission = Some(mode.to_owned());

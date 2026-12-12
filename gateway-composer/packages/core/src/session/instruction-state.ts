@@ -161,11 +161,13 @@ export const initial = Effect.fn("InstructionState.initial")(function* (
   db: DatabaseService,
   sessionID: SessionSchema.ID,
   instructions: Instructions.List,
+  useCurrent = false,
 ) {
   const state = yield* find(db, sessionID)
   if (!state) return yield* Effect.die(new Error(`Instruction state not found during assembly: ${sessionID}`))
-  const blobs = yield* loadBlobs(db, Object.values(state.initial_values))
-  return Instructions.renderInitial(instructions, dereference(state.initial_values, blobs))
+  const values = useCurrent ? state.current_values : state.initial_values
+  const blobs = yield* loadBlobs(db, Object.values(values))
+  return Instructions.renderInitial(instructions, dereference(values, blobs))
 })
 
 /** The current instruction values, used to seed a fork's baseline. */
@@ -189,6 +191,7 @@ export const preview = Effect.fn("InstructionState.preview")(function* (
   sessionID: SessionSchema.ID,
   instructions: Instructions.List,
   observed: Instructions.ReadResult,
+  useCurrent = false,
 ) {
   const state = yield* find(db, sessionID)
   const result = yield* observeAgainst(observed, state?.current_values)
@@ -197,6 +200,11 @@ export const preview = Effect.fn("InstructionState.preview")(function* (
   )
   if (!state) {
     const values = dereference(result.current, observedBlobs)
+    return { initial: Instructions.renderInitial(instructions, values), update: "" }
+  }
+  if (useCurrent) {
+    const stored = yield* loadBlobs(db, Object.values(result.current).filter((hash) => !observedBlobs.has(hash)))
+    const values = dereference(result.current, new Map([...stored, ...observedBlobs]))
     return { initial: Instructions.renderInitial(instructions, values), update: "" }
   }
   const stored = yield* loadBlobs(db, [...Object.values(state.initial_values), ...Object.values(state.current_values)])

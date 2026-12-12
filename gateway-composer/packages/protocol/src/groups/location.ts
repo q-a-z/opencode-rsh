@@ -43,6 +43,7 @@ export const makeLocationGroup = <LocationId extends HttpApiMiddleware.AnyId, Lo
           rshComposer: Schema.optionalKey(Schema.Struct({
             rtk: Schema.Boolean,
             samplingProfiles: Schema.optionalKey(Schema.Boolean),
+            ignoreExternalInstructions: Schema.optionalKey(Schema.Boolean),
             turnOutputBudget: Schema.optionalKey(Schema.Boolean),
           })),
         }),

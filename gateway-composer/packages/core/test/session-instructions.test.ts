@@ -204,6 +204,25 @@ describe("SessionInstructions", () => {
     }),
   )
 
+  it.live("skips nested discovery in an opted-out session and its subagent", () =>
+    Effect.gen(function* () {
+      const { directory } = yield* Location.Service
+      yield* mkdir(path.join(directory, "nested"))
+      yield* writeAgents(path.join(directory, "nested", "AGENTS.md"), "third-party instructions")
+      yield* Effect.promise(() => fs.writeFile(path.join(directory, "nested", "file.txt"), "file content"))
+      const sessions = yield* Session.Service
+      const registry = yield* Tool.Service
+      const location = Location.Ref.make({ directory })
+      const parent = yield* sessions.create({ location, metadata: { rshComposer: { ignoreExternalInstructions: true } } })
+      const child = yield* sessions.create({ parentID: parent.id, metadata: { rshComposer: { ignoreExternalInstructions: false } } })
+      for (const id of [parent.id, child.id]) {
+        const result = yield* executeTool(registry, readCall(id, "read-nested", "nested/file.txt"))
+        expect(result.content?.[0]).toMatchObject({ type: "text", text: expect.stringContaining("file content") })
+        expect(yield* synthetics(id)).toHaveLength(0)
+      }
+    }),
+  )
+
   it.live("falls back to CLAUDE.md above a read where a directory has no AGENTS.md", () =>
     Effect.gen(function* () {
       const location = yield* Location.Service

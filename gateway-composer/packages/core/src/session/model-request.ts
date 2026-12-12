@@ -29,6 +29,7 @@ import type {
   SessionTitle,
 } from "@opencode/plugin/effect/session"
 import type { Agent } from "@opencode/schema/agent"
+import { Provider } from "@opencode/schema/provider"
 import type { Model } from "@opencode/schema/model"
 import type { Content } from "@opencode/schema/tool"
 import { Cause, Context, Effect, Layer, Result, Stream } from "effect"
@@ -42,6 +43,7 @@ import { Permission } from "../permission.js"
 import { PluginHooks } from "../plugin/hooks.js"
 import { QuestionTool } from "../tool/plugin/question.js"
 import { Tool } from "../tool.js"
+import { RequestKind as ClaudeRequestKind } from "../plugin/provider/claude-agent/language-model/request-kind.js"
 import { SessionAffinity } from "./affinity.js"
 import * as ComposerOptions from "./composer-options.js"
 import { SessionModelTransport } from "./model-transport.js"
@@ -93,6 +95,7 @@ export interface Input {
   readonly toolChoice?: LLMRequestInput["toolChoice"]
   /** Only the durable runner may use a stateful WebSocket. */
   readonly webSocket?: "session"
+  readonly ignoreExternalInstructions?: boolean
   /** Prompt size, measured by the provider or estimated. The default output limit leaves room for it. */
   readonly inputTokens?: { readonly measured: number; readonly estimated: number }
   readonly interactivePolicy?: string
@@ -374,6 +377,9 @@ export const layer = Layer.effect(
         http: {
           headers: {
             "x-opencode-session-id": session.id,
+            ...(input.ignoreExternalInstructions && model.ref.providerID === Provider.ID.claudeAgent
+              ? { [ClaudeRequestKind.FILTERED_CONTEXT_HEADER]: "true" }
+              : {}),
             ...(session.parentID ? { "x-opencode-parent-session-id": session.parentID } : {}),
             "x-session-affinity": affinity,
             "X-Session-Id": affinity,
@@ -452,7 +458,7 @@ export const layer = Layer.effect(
       // HTTP hooks wrap every HTTP request, including the WebSocket fallback path. The route decides
       // which transport actually carries the request, so both hook families are always offered.
       const webSocket =
-        input.webSocket === "session" && model.transport === "websocket"
+        !input.ignoreExternalInstructions && input.webSocket === "session" && model.transport === "websocket"
           ? transport.bind(
               session.id,
               {

@@ -209,6 +209,9 @@
                         "samplingProfiles": {
                           "type": "boolean"
                         },
+                        "ignoreExternalInstructions": {
+                          "type": "boolean"
+                        },
                         "turnOutputBudget": {
                           "type": "boolean"
                         }
@@ -1929,6 +1932,9 @@
                     "type": "boolean"
                   },
                   "quietTools": {
+                    "type": "boolean"
+                  },
+                  "ignoreExternalInstructions": {
                     "type": "boolean"
                   },
                   "budgetToolOutput": {
@@ -24328,6 +24334,9 @@
             "additionalProperties": {
               "$ref": "#/components/schemas/Config.CommandEncoded"
             }
+          },
+          "ignore_external_instructions": {
+            "type": "boolean"
           },
           "instructions": {
             "type": "array",
