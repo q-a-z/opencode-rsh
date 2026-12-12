@@ -22,6 +22,7 @@ pub struct LocationInfo {
     /// When present, the gateway implements RSH composer options. The value indicates RTK availability.
     pub rsh_composer: Option<bool>,
     pub sampling_profiles: bool,
+    pub turn_output_budget: bool,
 }
 
 fn str_of(v: &Value) -> String {
@@ -149,6 +150,7 @@ pub fn parse_location(v: &Value) -> Option<LocationInfo> {
         canonical,
         rsh_composer: v["rshComposer"]["rtk"].as_bool(),
         sampling_profiles: v["rshComposer"]["samplingProfiles"].as_bool().unwrap_or(false),
+        turn_output_budget: v["rshComposer"]["turnOutputBudget"].as_bool().unwrap_or(false),
     })
 }
 

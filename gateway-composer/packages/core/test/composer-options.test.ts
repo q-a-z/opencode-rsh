@@ -1,7 +1,23 @@
 import { describe, expect, test } from "bun:test"
-import { effect, read, sampling, system, workspaceCommand } from "@opencode/core/session/composer-options"
+import { mkdtemp, rm, writeFile } from "node:fs/promises"
+import os from "node:os"
+import path from "node:path"
+import { compressedCommand, effect, read, sampling, system, workspaceCommand } from "@opencode/core/session/composer-options"
 
 describe("ComposerOptions", () => {
+  test.skipIf(process.platform === "win32")("accepts an RTK rewrite for host approval and ignores a denied rewrite", async () => {
+    const root = await mkdtemp(path.join(os.tmpdir(), "rsh-rtk-"))
+    try {
+      for (const status of [3, 2]) {
+        await writeFile(path.join(root, "rtk"), `#!/bin/sh\nprintf 'rtk git status'\nexit ${status}\n`, { mode: 0o700 })
+        expect(await compressedCommand("git status", { PATH: root }))
+          .toBe(status === 3 ? "rtk git status" : "git status")
+      }
+    } finally {
+      await rm(root, { force: true, recursive: true })
+    }
+  })
+
   test("reads the block a client stores on session metadata", () => {
     // This is the shape rune's composer writes, profile fields included.
     const composer = {

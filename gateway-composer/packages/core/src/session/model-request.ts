@@ -50,6 +50,7 @@ import { SessionSchema } from "./schema.js"
 import { SessionSystemPrompt } from "./system-prompt.js"
 import { toLLMMessages } from "./runner/to-llm-message.js"
 import type { SessionMessage } from "./message.js"
+import * as TurnOutput from "./turn-output.js"
 
 const IMAGE_BYTES_TRIGGER = 25 * 1024 * 1024 // 25 MiB
 const IMAGE_BYTES_TARGET = 15 * 1024 * 1024 // 15 MiB
@@ -97,6 +98,7 @@ export interface Input {
   readonly interactivePolicy?: string
   readonly recalledMemory?: string
   readonly checkpointID?: string
+  readonly turnStartID?: string
 }
 
 /** The default output limit: the catalog limit, fitted to the room the prompt leaves in the context window. */
@@ -293,6 +295,7 @@ export const layer = Layer.effect(
       const session = input.session
       const model = input.model
       const scope = { sessionID: session.id, agent: input.agent, model: model.ref, kind }
+      const composer = ComposerOptions.read(session.metadata)
       const tools = input.tools ?? {
         definitions: [],
         execute: () => new Tool.Error({ message: "Tools are not available for this request" }),
@@ -302,13 +305,14 @@ export const layer = Layer.effect(
       // Definitions are shared across steps and sessions, and hooks may edit schemas in place,
       // so each hook gets a deep copy.
       const given = new Map(
-        tools.definitions.map(
+        tools.definitions.filter((tool) =>
+          tool.name !== "opencode_session_search_logs" || (kind === "primary" && composer.budgetToolOutput === true),
+        ).map(
           (t) => [{ description: t.description, input: JSON.parse(JSON.stringify(t.inputSchema)) }, t] as const,
         ),
       )
       // Hooks see the default output limit and may change or remove it. Titles and generate keep the provider default,
       // because their reasoning is hard to budget.
-      const composer = ComposerOptions.read(session.metadata)
       const guidance = kind === "primary" ? ComposerOptions.system(composer) : ""
       const shaped = yield* shape(
         {
@@ -341,6 +345,24 @@ export const layer = Layer.effect(
       const native = Object.fromEntries(entries.filter(([k]) => !Object.hasOwn(GenerationOptions.fields, k)))
       const affinity = SessionAffinity.get(session)
       const lastUser = shaped.messages.findLastIndex((message) => message.role === "user")
+      const turnStart = input.turnStartID === undefined ? -1 : shaped.messages.findIndex((message) => message.id === input.turnStartID)
+      const cleanMessages = shaped.messages.map((message, index) => {
+        const { metadata, ...rest } = message
+        if (kind === "primary" && composer.quietTools === true && index < lastUser && rest.role === "tool") {
+          return Message.make({
+            ...rest,
+            content: rest.content.map((part) =>
+              part.type === "tool-result" && part.result.type === "text" && ComposerOptions.isRoutine(part.name)
+                ? ToolResultPart.make({ id: part.id, name: part.name, result: "[Earlier tool output omitted by Token saver. Read again if needed.]" })
+                : part,
+            ),
+          })
+        }
+        return metadata === undefined ? message : Message.make(rest)
+      })
+      const boundedMessages = kind === "primary" && composer.budgetToolOutput === true
+        ? TurnOutput.bound(cleanMessages, turnStart + 1)
+        : cleanMessages
       const policyIndex = kind === "primary" && input.interactivePolicy
         ? shaped.system.findIndex((part) => part.text === input.interactivePolicy)
         : -1
@@ -369,20 +391,7 @@ export const layer = Layer.effect(
         // Strip the stored metadata hooks could read, so it never reaches the provider.
         messages: boundImages(
           unsupportedParts(
-            shaped.messages.map((message, index) => {
-              const { metadata, ...rest } = message
-              if (kind === "primary" && composer.quietTools === true && index < lastUser && rest.role === "tool") {
-                return Message.make({
-                  ...rest,
-                  content: rest.content.map((part) =>
-                    part.type === "tool-result" && part.result.type === "text" && ComposerOptions.isRoutine(part.name)
-                      ? ToolResultPart.make({ id: part.id, name: part.name, result: "[Earlier tool output omitted by Token saver. Read again if needed.]" })
-                      : part,
-                  ),
-                })
-              }
-              return metadata === undefined ? message : Message.make(rest)
-            }),
+            boundedMessages,
             model.capabilities,
             model.model.provider,
           ),

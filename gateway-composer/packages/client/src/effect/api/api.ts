@@ -76,7 +76,11 @@ export type LocationGetInput = { readonly location?: { readonly directory?: stri
 export type LocationGetOutput = {
   readonly directory: AbsolutePath
   readonly project: { readonly id: Project.ID; readonly directory: AbsolutePath; readonly canonical: AbsolutePath }
-  readonly rshComposer?: { readonly rtk: boolean; readonly samplingProfiles?: boolean }
+  readonly rshComposer?: {
+    readonly rtk: boolean
+    readonly samplingProfiles?: boolean
+    readonly turnOutputBudget?: boolean
+  }
 }
 export type LocationGetOperation<E = never> = (input?: LocationGetInput) => Effect.Effect<LocationGetOutput, E>
 
@@ -512,13 +516,29 @@ export type ExperimentalSessionRshTrajectoryOutput = ReadonlyArray<{
   readonly context?: {
     readonly categories: ReadonlyArray<{
       readonly id: string | null
-      readonly kind: "system" | "messages" | "tool history" | "tool definitions"
+      readonly kind:
+        | "system"
+        | "policy"
+        | "instructions"
+        | "memory"
+        | "checkpoint"
+        | "messages"
+        | "tool history"
+        | "tool definitions"
       readonly label: string
       readonly tokens: number
     }>
     readonly largest: ReadonlyArray<{
       readonly id: string | null
-      readonly kind: "system" | "messages" | "tool history" | "tool definitions"
+      readonly kind:
+        | "system"
+        | "policy"
+        | "instructions"
+        | "memory"
+        | "checkpoint"
+        | "messages"
+        | "tool history"
+        | "tool definitions"
       readonly label: string
       readonly tokens: number
     }>
@@ -542,13 +562,29 @@ export type ExperimentalSessionRshContextReportOutput = {
   readonly estimate: {
     readonly categories: ReadonlyArray<{
       readonly id: string | null
-      readonly kind: "system" | "messages" | "tool history" | "tool definitions"
+      readonly kind:
+        | "system"
+        | "policy"
+        | "instructions"
+        | "memory"
+        | "checkpoint"
+        | "messages"
+        | "tool history"
+        | "tool definitions"
       readonly label: string
       readonly tokens: number
     }>
     readonly largest: ReadonlyArray<{
       readonly id: string | null
-      readonly kind: "system" | "messages" | "tool history" | "tool definitions"
+      readonly kind:
+        | "system"
+        | "policy"
+        | "instructions"
+        | "memory"
+        | "checkpoint"
+        | "messages"
+        | "tool history"
+        | "tool definitions"
       readonly label: string
       readonly tokens: number
     }>
@@ -591,6 +627,7 @@ export type ExperimentalSessionRshComposerPatchInput = {
   readonly caveman?: boolean
   readonly leanCode?: boolean
   readonly quietTools?: boolean
+  readonly budgetToolOutput?: boolean
   readonly rtk?: boolean
 }
 export type ExperimentalSessionRshComposerPatchOutput = void

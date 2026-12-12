@@ -23,6 +23,7 @@ const Settings = Schema.Struct({
   caveman: Schema.optionalKey(Schema.Boolean),
   leanCode: Schema.optionalKey(Schema.Boolean),
   quietTools: Schema.optionalKey(Schema.Boolean),
+  budgetToolOutput: Schema.optionalKey(Schema.Boolean),
   rtk: Schema.optionalKey(Schema.Boolean),
 })
 
@@ -133,7 +134,8 @@ export async function compressedCommand(command: string, env?: NodeJS.ProcessEnv
     })
     const [status, stdout] = await Promise.all([process.exited, new Response(process.stdout).text()])
     const rewritten = stdout.trim()
-    return status === 0 && /^rtk [\w ./:=,@%+\t-]+$/.test(rewritten) ? rewritten : command
+    // RTK uses 3 for a rewrite whose approval is left to the host.
+    return (status === 0 || status === 3) && /^rtk [\w ./:=,@%+\t-]+$/.test(rewritten) ? rewritten : command
   } catch {
     return command
   }

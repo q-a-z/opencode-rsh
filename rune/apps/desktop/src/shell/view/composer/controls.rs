@@ -23,6 +23,7 @@ struct Options {
     caveman: bool,
     lean_code: bool,
     quiet_tools: bool,
+    budget_tool_output: bool,
     rtk: bool,
 }
 
@@ -220,7 +221,7 @@ pub(super) fn buttons(s: &App, p: &Pal) -> Vec<El> {
             |mode| (format!("{permission} · {}", mode.name), mode.glyph, mode.ink),
         );
     let saver = t!("composer.saver");
-    let active_savers = [value.caveman, value.lean_code, value.quiet_tools, value.rtk && rtk_available(s)]
+    let active_savers = [value.caveman, value.lean_code, value.quiet_tools, value.rtk && rtk_available(s), value.budget_tool_output]
         .into_iter().filter(|enabled| *enabled).count();
     let saver_button = if active_savers == 0 {
         button(p, SAVER, saver, &LEAF, p.icon_muted, pending(s))
@@ -334,11 +335,16 @@ fn open_saver(s: &mut App, tx: &mut Tx) {
     if pending(s) { return }
     let value = current(s);
     let autostart = defaults(s).is_some();
-    let menu = Menu::new(t!("composer.saver")).above().width(270.0).group(t!("composer.saver"))
+    let mut menu = Menu::new(t!("composer.saver")).above().width(270.0).rows_before_scroll(13.0)
+        .group(t!("composer.saver"))
         .item(Item::new("caveman", t!("composer.saver.caveman")).description(t!("composer.saver.cavemanNote")).checked(value.caveman))
         .item(Item::new("lean", t!("composer.saver.lean")).description(t!("composer.saver.leanNote")).checked(value.lean_code))
         .item(Item::new("quiet", t!("composer.saver.quiet")).description(t!("composer.saver.quietNote")).checked(value.quiet_tools))
-        .item(Item::new("rtk", t!("composer.saver.rtk")).description(t!("composer.saver.rtkNote")).checked(value.rtk).enabled(rtk_available(s)))
+        .item(Item::new("rtk", t!("composer.saver.rtk")).description(t!("composer.saver.rtkNote")).checked(value.rtk).enabled(rtk_available(s)));
+    if crate::start_location::supports_turn_output_budget(s) {
+        menu = menu.item(Item::new("budget", t!("rune.composer.saver.budget")).description(t!("rune.composer.saver.budgetNote")).checked(value.budget_tool_output));
+    }
+    let menu = menu
         .separator()
         .item(Item::new("autostart", t!("composer.saver.autostart")).checked(autostart))
         .item(Item::new("off", t!("composer.saver.off")));
@@ -349,11 +355,13 @@ fn open_saver(s: &mut App, tx: &mut Tx) {
             Some("caveman") => next.caveman = !next.caveman,
             Some("lean") => next.lean_code = !next.lean_code,
             Some("quiet") => next.quiet_tools = !next.quiet_tools,
+            Some("budget") => next.budget_tool_output = !next.budget_tool_output,
             Some("rtk") => next.rtk = !next.rtk,
             Some("off") => {
                 next.caveman = false;
                 next.lean_code = false;
                 next.quiet_tools = false;
+                next.budget_tool_output = false;
                 next.rtk = false;
             }
             Some("autostart") => {
@@ -374,6 +382,7 @@ fn open_saver(s: &mut App, tx: &mut Tx) {
             ("caveman", previous.caveman, next.caveman),
             ("leanCode", previous.lean_code, next.lean_code),
             ("quietTools", previous.quiet_tools, next.quiet_tools),
+            ("budgetToolOutput", previous.budget_tool_output, next.budget_tool_output),
             ("rtk", previous.rtk, next.rtk),
         ].into_iter().filter(|(_, before, after)| before != after)
             .map(|(key, _, after)| (key.to_owned(), Value::Bool(after))).collect();

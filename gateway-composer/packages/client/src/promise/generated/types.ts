@@ -3695,7 +3695,7 @@ export type LocationGetInput = { readonly location?: { readonly directory?: stri
 export type LocationGetOutput = {
   directory: AbsolutePath
   project: { id: ProjectID; directory: AbsolutePath; canonical: AbsolutePath }
-  rshComposer?: { rtk: boolean; samplingProfiles?: boolean }
+  rshComposer?: { rtk: boolean; samplingProfiles?: boolean; turnOutputBudget?: boolean }
 }
 
 export type LocationReloadOutput = void
@@ -4230,13 +4230,29 @@ export type ExperimentalSessionRshTrajectoryOutput = {
     context?: {
       categories: Array<{
         id: string | null
-        kind: "system" | "messages" | "tool history" | "tool definitions"
+        kind:
+          | "system"
+          | "policy"
+          | "instructions"
+          | "memory"
+          | "checkpoint"
+          | "messages"
+          | "tool history"
+          | "tool definitions"
         label: string
         tokens: number
       }>
       largest: Array<{
         id: string | null
-        kind: "system" | "messages" | "tool history" | "tool definitions"
+        kind:
+          | "system"
+          | "policy"
+          | "instructions"
+          | "memory"
+          | "checkpoint"
+          | "messages"
+          | "tool history"
+          | "tool definitions"
         label: string
         tokens: number
       }>
@@ -4254,13 +4270,29 @@ export type ExperimentalSessionRshContextReportOutput = {
   estimate: {
     categories: Array<{
       id: string | null
-      kind: "system" | "messages" | "tool history" | "tool definitions"
+      kind:
+        | "system"
+        | "policy"
+        | "instructions"
+        | "memory"
+        | "checkpoint"
+        | "messages"
+        | "tool history"
+        | "tool definitions"
       label: string
       tokens: number
     }>
     largest: Array<{
       id: string | null
-      kind: "system" | "messages" | "tool history" | "tool definitions"
+      kind:
+        | "system"
+        | "policy"
+        | "instructions"
+        | "memory"
+        | "checkpoint"
+        | "messages"
+        | "tool history"
+        | "tool definitions"
       label: string
       tokens: number
     }>
@@ -4299,6 +4331,7 @@ export type ExperimentalSessionRshComposerPatchInput = {
   readonly caveman?: boolean | undefined
   readonly leanCode?: boolean | undefined
   readonly quietTools?: boolean | undefined
+  readonly budgetToolOutput?: boolean | undefined
   readonly rtk?: boolean | undefined
 }
 

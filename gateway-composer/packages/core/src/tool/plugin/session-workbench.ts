@@ -6,6 +6,7 @@ import { ToolFailure } from "@opencode/ai/effect"
 import type { Context } from "@opencode/plugin/effect/plugin"
 import { CodeMap, CodeMapQuery } from "@opencode/schema/rsh-insights"
 import { Shell as ShellSchema } from "@opencode/schema/shell"
+import { Global } from "@opencode/util/global"
 import { Effect, Schema, Struct } from "effect"
 import { Environment } from "../../environment/index.js"
 import { FileAccess } from "../../file-access.js"
@@ -24,6 +25,7 @@ import { Shell } from "../../shell.js"
 import { Snapshot } from "../../snapshot.js"
 import { Input as ShellInput } from "./shell.js"
 import { inspect } from "../../rsh-context.js"
+import * as SearchLogs from "./search-logs.js"
 
 const SnapshotRange = {
   sessionID: Schema.optionalKey(Session.ID),
@@ -55,6 +57,7 @@ export const Plugin = {
   effect: Effect.fn("SessionWorkbench.Plugin")(function* (ctx: Context) {
     const environment = yield* Environment.Service
     if (!environment.local || ctx.location.workspaceID !== undefined) return
+    const global = yield* Global.Service
     const flags = yield* Flag.Service
     const location = yield* Location.Service
     const sessions = yield* Session.Service
@@ -68,6 +71,17 @@ export const Plugin = {
     const grep = yield* Ripgrep.Service
 
     yield* ctx.tool.transform((editor) => {
+      editor.add({
+        name: "search_logs",
+        description: "Search the current session’s saved tool output for a literal phrase without running commands. Optionally select a message ID or tool call ID. Available when Turn output budget is enabled.",
+        options: { namespace: "opencode.session", permission: "read", codemode: false },
+        input: SearchLogs.Input,
+        output: Schema.Json,
+        execute: (input, call) => SearchLogs.search(sessions, permissions, shell, global.data, input, call).pipe(
+          Effect.map((output) => ({ output })),
+          Effect.mapError((error) => error instanceof ToolFailure ? error : failed(error.message)),
+        ),
+      })
       if (!flags.current().session_workbench.enabled) return
       editor.add({
         name: "code_map",

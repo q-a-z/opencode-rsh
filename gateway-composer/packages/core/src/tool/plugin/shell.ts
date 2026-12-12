@@ -374,8 +374,7 @@ export const Plugin = {
             })
       invocation.cwd = target.absolute
       const timeout = invocation.timeout
-      // rtk replaces the program that runs, so it has to be applied before the shell rules are read: a rule naming
-      // the requested program, and the user's approval, can only cover a command that actually spawns.
+      const original = invocation.command
       const composer = ComposerOptions.read(
         target.environment.local ? (yield* sessions.get(context.sessionID)).metadata : undefined,
       )
@@ -383,16 +382,32 @@ export const Plugin = {
         invocation.command = yield* Effect.promise(() =>
           ComposerOptions.compressedCommand(invocation.command, invocation.env),
         )
-      const requests = yield* ShellPermissions.requests(access, {
-        command: invocation.command,
+      const policy = Effect.gen(function* () {
+        const session = yield* sessions.get(context.sessionID)
+        const agent = yield* agents.resolve(context.agent)
+        return Permission.Policy.fromRules(agent?.permissions ?? [], session.permissions ?? [])
+      })
+      const requestsFor = (command: string) => ShellPermissions.requests(access, {
+        command,
         program: invocation.shell,
         target,
-        policy: Effect.gen(function* () {
-          const session = yield* sessions.get(context.sessionID)
-          const agent = yield* agents.resolve(context.agent)
-          return Permission.Policy.fromRules(agent?.permissions ?? [], session.permissions ?? [])
-        }),
+        policy,
       })
+      const requests: Array<Pick<Permission.AssertInput, "action" | "resources" | "save" | "metadata">> =
+        yield* requestsFor(invocation.command)
+      // The RTK wrapper and the command it replaces both go through RSH's permission checks.
+      if (original !== invocation.command) {
+        for (const request of yield* requestsFor(original)) {
+          const index = requests.findIndex((current) => current.action === request.action)
+          const current = requests[index]
+          if (!current) requests.push(request)
+          else requests[index] = {
+            ...current,
+            resources: [...new Set([...request.resources, ...current.resources])],
+            save: current.save && request.save ? [...new Set([...request.save, ...current.save])] : undefined,
+          }
+        }
+      }
       yield* Effect.forEach(
         requests,
         (request) => permission.assert({ ...request, ...Permission.invocation(context) }),
@@ -656,7 +671,8 @@ export const Plugin = {
         const output = yield* (entry === undefined ? reconnect(data) : settle(data, entry, context, timeout)).pipe(
           Effect.ensuring(release(data.shellID)),
         )
-        return toolResult(output, timeout.value)
+        const result = toolResult(output, timeout.value)
+        return { ...result, metadata: { ...result.metadata, logShellID: data.shellID, logSessionID: context.sessionID } }
       }).pipe(
         // Shell spans, including the job that waits for a backgrounded command, name the call that started them.
         Effect.annotateSpans({

@@ -943,6 +943,7 @@ const EndpointExperimentalSessionRshComposerPatch =
           caveman: input["caveman"],
           leanCode: input["leanCode"],
           quietTools: input["quietTools"],
+          budgetToolOutput: input["budgetToolOutput"],
           rtk: input["rtk"],
         },
       }).pipe(Effect.mapError(mapClientError)),

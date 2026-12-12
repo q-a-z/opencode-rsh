@@ -173,6 +173,8 @@
   "rune.composer.mentions": "Mentions",
   "rune.composer.needServer.description": "Connect to an OpenCode server to run them.",
   "rune.composer.openSession": "Open a session to send to",
+  "rune.composer.saver.budget": "Turn output budget",
+  "rune.composer.saver.budgetNote": "Keep 8 KiB of tool output per turn. Search saved logs for more.",
   "rune.composer.shell.needsServer": "Shell commands need a server",
   "rune.composer.shell.needsSession": "Shell commands run in a session",
   "rune.composer.shell.needsSession.description": "Send a prompt first to start one.",

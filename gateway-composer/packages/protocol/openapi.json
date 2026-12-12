@@ -208,6 +208,9 @@
                         },
                         "samplingProfiles": {
                           "type": "boolean"
+                        },
+                        "turnOutputBudget": {
+                          "type": "boolean"
                         }
                       },
                       "required": ["rtk"],
@@ -1295,7 +1298,16 @@
                                     },
                                     "kind": {
                                       "type": "string",
-                                      "enum": ["system", "messages", "tool history", "tool definitions"]
+                                      "enum": [
+                                        "system",
+                                        "policy",
+                                        "instructions",
+                                        "memory",
+                                        "checkpoint",
+                                        "messages",
+                                        "tool history",
+                                        "tool definitions"
+                                      ]
                                     },
                                     "label": {
                                       "type": "string"
@@ -1327,7 +1339,16 @@
                                     },
                                     "kind": {
                                       "type": "string",
-                                      "enum": ["system", "messages", "tool history", "tool definitions"]
+                                      "enum": [
+                                        "system",
+                                        "policy",
+                                        "instructions",
+                                        "memory",
+                                        "checkpoint",
+                                        "messages",
+                                        "tool history",
+                                        "tool definitions"
+                                      ]
                                     },
                                     "label": {
                                       "type": "string"
@@ -1494,7 +1515,16 @@
                                   },
                                   "kind": {
                                     "type": "string",
-                                    "enum": ["system", "messages", "tool history", "tool definitions"]
+                                    "enum": [
+                                      "system",
+                                      "policy",
+                                      "instructions",
+                                      "memory",
+                                      "checkpoint",
+                                      "messages",
+                                      "tool history",
+                                      "tool definitions"
+                                    ]
                                   },
                                   "label": {
                                     "type": "string"
@@ -1526,7 +1556,16 @@
                                   },
                                   "kind": {
                                     "type": "string",
-                                    "enum": ["system", "messages", "tool history", "tool definitions"]
+                                    "enum": [
+                                      "system",
+                                      "policy",
+                                      "instructions",
+                                      "memory",
+                                      "checkpoint",
+                                      "messages",
+                                      "tool history",
+                                      "tool definitions"
+                                    ]
                                   },
                                   "label": {
                                     "type": "string"
@@ -1890,6 +1929,9 @@
                     "type": "boolean"
                   },
                   "quietTools": {
+                    "type": "boolean"
+                  },
+                  "budgetToolOutput": {
                     "type": "boolean"
                   },
                   "rtk": {

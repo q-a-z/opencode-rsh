@@ -18,7 +18,7 @@
 
 > [!NOTE]
 > This is an independent project, not a GitHub fork of Rune or OpenCode. The upstream projects
-> retain their own identities and licenses. The feature list below describes RSH 0.0.22.
+> retain their own identities and licenses. The feature list below describes RSH 0.0.23.
 
 | Work in one place | Remember across sessions | Keep control |
 | --- | --- | --- |
@@ -107,7 +107,7 @@ override; there is no need to disable Gatekeeper globally.
 
 The current release is signed ad hoc and is **not notarized by Apple**. Its signature checks file
 integrity but does not identify a verified developer. Only use the override if you trust this
-repository and the downloaded release. The [v0.0.22 release notes](https://github.com/q-a-z/opencode-rsh/releases/tag/v0.0.22)
+repository and the downloaded release. The [v0.0.23 release notes](https://github.com/q-a-z/opencode-rsh/releases/tag/v0.0.23)
 list SHA-256 checksums for the DMG and ZIP. Future releases need Developer ID signing and Apple
 notarization to open without this warning.
 
@@ -117,10 +117,30 @@ Why the extra click? I'm too greedy to pay Apple $99/year for the Developer Prog
 Versions earlier than 0.0.20 need a one-time manual installation before they can use this
 repository's in-app updater.
 
+## Token Saver
+
+Open **Token Saver** from the leaf icon in the composer. Options apply to the current session.
+Use **Start new threads like this** to save the combination for new drafts, or **Turn all off**
+to clear the active options.
+
+| Option | What it does |
+| --- | --- |
+| **Caveman** | Asks the model for concise prose while retaining facts, identifiers and warnings. |
+| **Lean code** | Asks the model to skip redundant comments and boilerplate while keeping required documentation and error handling. |
+| **Quiet tools** | Folds older text results from `read`, `glob` and `grep` after the next user message. Current results remain available. |
+| **RTK compression** | Uses Rust Token Killer for supported simple commands, such as `git status`, `git log`, `git diff`, `git show`, `rg` and `ls`. Install RTK where the RSH gateway runs and make its binary available on the gateway's PATH. |
+| **Turn output budget** | Retains up to 8 KiB of text from tool results for the current turn. The model can call `search_logs` to find text in the current session's saved output and available shell logs. |
+
+The turn budget is off by default. It affects the model's request, while the original history
+and any captured shell files stay available under their existing retention rules. RTK uses
+the existing RSH shell approval checks. The gateway checks both the original and the rewritten
+command. The two style options add session guidance to the model request. The built-in System,
+Harness and Policy templates are unchanged.
+
 ## Releases and updates
 
 The macOS app checks the latest stable published release of this repository, tagged `v<version>`
-(for example, `v0.0.22`). A newer release must include
+(for example, `v0.0.23`). A newer release must include
 `OpenCode-RSH-<version>-macos-arm64-RSH.zip`; GitHub's SHA-256 asset digest is checked before
 installation. The updater also checks the app's bundle ID, version and code signature before
 replacing the installed bundle. A ready RSH update installs automatically when the app quits and

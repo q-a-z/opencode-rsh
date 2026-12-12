@@ -16,7 +16,7 @@ export const LocationHandler = HttpApiBuilder.group(Api, "server.location", (han
           return {
             directory: location.directory,
             project: location.project,
-            rshComposer: { rtk: Bun.which("rtk") !== null, samplingProfiles: true },
+            rshComposer: { rtk: Bun.which("rtk") !== null, samplingProfiles: true, turnOutputBudget: true },
           }
         }),
       )
