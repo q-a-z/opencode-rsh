@@ -11,6 +11,36 @@ local modes = {
     { value = "completions", label = "OpenAI Chat Completions" },
     { value = "anthropic", label = "Anthropic Messages" },
 }
+local clientProfiles = {
+    { id = "aider", label = "Aider", mode = "completions" },
+    { id = "claude-code", label = "Claude Code", mode = "anthropic" },
+    { id = "cline", label = "Cline", mode = "completions" },
+    { id = "codex", label = "Codex", mode = "responses" },
+    { id = "continue", label = "Continue", mode = "completions" },
+    { id = "copilot-cli", label = "Copilot CLI", mode = "completions" },
+    { id = "crush", label = "Crush", mode = "completions" },
+    { id = "goose", label = "Goose", mode = "completions" },
+    { id = "hermes", label = "Hermes", mode = "completions" },
+    { id = "kilo", label = "Kilo Code", mode = "completions" },
+    { id = "kimi", label = "Kimi", mode = "completions" },
+    { id = "kimi-code", label = "Kimi Code", mode = "completions" },
+    { id = "nanoclaw", label = "NanoClaw · Claude", mode = "anthropic" },
+    { id = "nanoclaw-codex", label = "NanoClaw · Codex", mode = "responses" },
+    { id = "nanoclaw-opencode", label = "NanoClaw · OpenCode", mode = "completions" },
+    { id = "openclaw", label = "OpenClaw", mode = "completions" },
+    { id = "opencode", label = "OpenCode", mode = "completions" },
+    { id = "openhands", label = "OpenHands", mode = "completions" },
+    { id = "pi", label = "Pi", mode = "completions" },
+    { id = "qwen", label = "Qwen Code", mode = "completions" },
+    { id = "zcode", label = "ZCode", mode = "completions" },
+}
+
+local function modeName(value: string): string
+    for _, item in modes do
+        if item.value == value then return item.label end
+    end
+    return value
+end
 
 local function trimmed(value: string): string
     return (value:gsub("^%s+", ""):gsub("%s+$", ""))
@@ -67,6 +97,7 @@ local function mount(ctx: WindowContext)
     local headerRows: { { key: number, name: Editor, value: Editor } } = {}
     local originalHeaders: { [string]: string } = {}
     local headerCounter = 0
+    local profilePicker: "closed" | "open" = "closed"
     local remote: { any } = {}
     local custom: { [string]: any } = {}
     local selected: { [string]: any } = {}
@@ -140,6 +171,32 @@ local function mount(ctx: WindowContext)
         signal:Fire()
     end
 
+    local function addHeader(name: string, value: string)
+        headerCounter += 1
+        table.insert(headerRows, { key = headerCounter, name = ctx:CreateEditor(name), value = ctx:CreateEditor(value) })
+    end
+
+    local function setHeader(name: string, value: string)
+        local folded = name:lower()
+        for _, row in headerRows do
+            if trimmed(row.name:Text()):lower() == folded then
+                row.value:SetText(value)
+                return
+            end
+        end
+        addHeader(name, value)
+    end
+
+    local function applyClientProfile(label: string, protocol: string)
+        if phase ~= "idle" or not Server:CanWrite() then return end
+        mode = protocol
+        setHeader("Content-Type", "application/json")
+        setHeader("Accept", "application/json, text/event-stream")
+        profilePicker = "closed"
+        status = label .. " · " .. modeName(protocol) .. " applied to draft"
+        signal:Fire()
+    end
+
     local function open(providerId: string?, provider: any?)
         id, formServer, formDirectory = providerId, active(), Composer:Directory()
         nameField:SetText(if provider then provider.name or providerId or "" else "")
@@ -151,6 +208,7 @@ local function mount(ctx: WindowContext)
         originalMode = modeFor(if provider then provider.package else nil)
         mode, status = originalMode or "", ""
         headerRows, originalHeaders, headerCounter = {}, {}, 0
+        profilePicker = "closed"
         if provider and type(provider.headers) == "table" then
             local names: { string } = {}
             for name, value in provider.headers do
@@ -161,8 +219,7 @@ local function mount(ctx: WindowContext)
             end
             table.sort(names)
             for _, name in names do
-                headerCounter += 1
-                table.insert(headerRows, { key = headerCounter, name = ctx:CreateEditor(name), value = ctx:CreateEditor(originalHeaders[name]) })
+                addHeader(name, originalHeaders[name])
             end
         end
         Dialog:Open("provider")
@@ -508,8 +565,7 @@ local function mount(ctx: WindowContext)
             end
             table.insert(fields, field("rsh2-provider-url", "Base URL", urlField, "https://provider.example/v1"))
             table.insert(fields, field("rsh2-provider-key", "API key", keyField, "Optional", true))
-            local modeLabel = if mode == "" then originalPackage else mode
-            for _, item in modes do if item.value == mode then modeLabel = item.label; break end end
+            local modeLabel = if mode == "" then originalPackage else modeName(mode)
             table.insert(fields, ui.col({ w = "full", gap = 6 }, {
                 ui.text("API mode", { weight = "medium" }),
                 ui.row({ key = "rsh2-provider-mode-trigger", role = "button", label = "API mode, " .. modeLabel,
@@ -522,15 +578,34 @@ local function mount(ctx: WindowContext)
                 }, { ui.text(modeLabel, { grow = 1 }), ui.icon("chevron-down", { size = 16 }) }),
             }))
             table.insert(fields, ui.col({ w = "full", gap = 8 }, {
-                ui.row({ w = "full", align = "center" }, {
+                ui.row({ w = "full", align = "center", gap = 6, wrap = true }, {
                     ui.text("Headers", { weight = "medium", grow = 1 }),
+                    ui.button({ key = "rsh2-provider-client-profiles", text = "Client profiles",
+                        variant = "ghost-muted", pressed = profilePicker == "open", disabled = busy or not Server:CanWrite(),
+                        onPress = view:Handler(function()
+                            profilePicker = if profilePicker == "open" then "closed" else "open"
+                            signal:Fire()
+                        end) }),
                     ui.button({ key = "rsh2-provider-add-header", text = "Add header", variant = "ghost-muted",
                         disabled = busy, onPress = view:Handler(function()
-                            headerCounter += 1
-                            table.insert(headerRows, { key = headerCounter, name = ctx:CreateEditor(""), value = ctx:CreateEditor("") })
+                            addHeader("", "")
                             signal:Fire()
                         end) }),
                 }),
+                if profilePicker == "open" then ui.col({ w = "full", gap = 6, pad = 8, radius = 6, border = "border-base" }, {
+                    ui.text("Choose a profile to set its API mode, Content-Type and Accept.", { color = "text-base", wrap = true }),
+                    ui.row({ w = "full", gap = 6, wrap = true }, (function(): { UiNode }
+                        local choices: { UiNode } = {}
+                        for _, profile in clientProfiles do
+                            table.insert(choices, ui.button({
+                                key = "rsh2-client-profile-" .. profile.id, text = profile.label,
+                                size = "small", variant = "outline", help = modeName(profile.mode), disabled = busy,
+                                onPress = view:Handler(function() applyClientProfile(profile.label, profile.mode) end),
+                            }))
+                        end
+                        return choices
+                    end)()),
+                }) else nil,
                 ui.col({ w = "full", gap = 8 }, (function(): { UiNode }
                     local rows: { UiNode } = {}
                     for index, row in headerRows do
