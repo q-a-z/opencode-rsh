@@ -18,7 +18,7 @@
 
 > [!NOTE]
 > This is an independent project, not a GitHub fork of Rune or OpenCode. The upstream projects
-> retain their own identities and licenses. The feature list below describes RSH 0.0.24.
+> retain their own identities and licenses. The feature list below describes RSH 0.0.28.
 
 | Work in one place | Remember across sessions | Keep control |
 | --- | --- | --- |
@@ -76,7 +76,13 @@ The following are additions or changed behavior relative to stock OpenCode Rune.
 
 - **Trajectory.** A session panel lists model calls with their status, duration, provider,
   and model. Expand a call to see provider usage, cache reads and writes, and estimated tokens
-  for each source of context.
+  for each source of context. Manage recording and open the local records folder in
+  **Settings → Context → Trajectory**.
+- **Session Audit.** Open the magnifying glass with a check mark in the composer to review the
+  available session history and tool evidence in a separate, read-only model context. The report
+  separates confirmed discrepancies from unverified claims and links back to recorded sources.
+  Audit requires Trajectory recording. **Settings → Audit** lets you use the session model or
+  pick a dedicated model by provider and search within its catalog.
 - **Review a turn.** Open a completed turn’s changed files and add a comment to the draft from
   a specific line of its diff. The quote preserves the line as it appeared in that turn.
 - **Usage.** Provider and model views show tokens, costs, and recent activity.
@@ -111,7 +117,7 @@ override; there is no need to disable Gatekeeper globally.
 
 The current release is signed ad hoc and is **not notarized by Apple**. Its signature checks file
 integrity but does not identify a verified developer. Only use the override if you trust this
-repository and the downloaded release. The [v0.0.24 release notes](https://github.com/q-a-z/opencode-rsh/releases/tag/v0.0.24)
+repository and the downloaded release. The [v0.0.28 release notes](https://github.com/q-a-z/opencode-rsh/releases/tag/v0.0.28)
 list SHA-256 checksums for the DMG and ZIP. Future releases need Developer ID signing and Apple
 notarization to open without this warning.
 
@@ -144,7 +150,7 @@ Harness and Policy templates are unchanged.
 ## Releases and updates
 
 The macOS app checks the latest stable published release of this repository, tagged `v<version>`
-(for example, `v0.0.24`). A newer release must include
+(for example, `v0.0.28`). A newer release must include
 `OpenCode-RSH-<version>-macos-arm64-RSH.zip`; GitHub's SHA-256 asset digest is checked before
 installation. The updater also checks the app's bundle ID, version and code signature before
 replacing the installed bundle. A ready RSH update installs automatically when the app quits and

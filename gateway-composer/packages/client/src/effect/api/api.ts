@@ -496,6 +496,130 @@ export interface SessionApi<E = never> {
   readonly log: ExperimentalSessionLogOperation<E>
 }
 
+export type ExperimentalSessionRshAuditStatusInput = { readonly sessionID: Session.ID }
+export type ExperimentalSessionRshAuditStatusOutput = {
+  readonly enabled: boolean
+  readonly reason?: string
+  readonly state: "idle" | "running" | "completed" | "failed"
+  readonly report?: {
+    readonly providerID: string
+    readonly modelID: string
+    readonly messages: number
+    readonly trajectoryCalls: number
+    readonly chunks: number
+    readonly totalChunks: number
+    readonly confirmed: ReadonlyArray<{
+      readonly requirement: string
+      readonly fact: string
+      readonly evidence: ReadonlyArray<{
+        readonly id: string
+        readonly kind:
+          | "user"
+          | "assistant"
+          | "tool-call"
+          | "tool-result"
+          | "shell"
+          | "compaction"
+          | "goal"
+          | "trajectory"
+          | "system"
+        readonly messageID?: string
+        readonly callID?: string
+        readonly label: string
+        readonly quote: string
+      }>
+    }>
+    readonly unverified: ReadonlyArray<{
+      readonly requirement: string
+      readonly fact: string
+      readonly evidence: ReadonlyArray<{
+        readonly id: string
+        readonly kind:
+          | "user"
+          | "assistant"
+          | "tool-call"
+          | "tool-result"
+          | "shell"
+          | "compaction"
+          | "goal"
+          | "trajectory"
+          | "system"
+        readonly messageID?: string
+        readonly callID?: string
+        readonly label: string
+        readonly quote: string
+      }>
+    }>
+    readonly limitations: ReadonlyArray<string>
+  }
+  readonly error?: string
+}
+export type ExperimentalSessionRshAuditStatusOperation<E = never> = (
+  input: ExperimentalSessionRshAuditStatusInput,
+) => Effect.Effect<ExperimentalSessionRshAuditStatusOutput, E>
+
+export type ExperimentalSessionRshAuditStartInput = { readonly sessionID: Session.ID }
+export type ExperimentalSessionRshAuditStartOutput = {
+  readonly enabled: boolean
+  readonly reason?: string
+  readonly state: "idle" | "running" | "completed" | "failed"
+  readonly report?: {
+    readonly providerID: string
+    readonly modelID: string
+    readonly messages: number
+    readonly trajectoryCalls: number
+    readonly chunks: number
+    readonly totalChunks: number
+    readonly confirmed: ReadonlyArray<{
+      readonly requirement: string
+      readonly fact: string
+      readonly evidence: ReadonlyArray<{
+        readonly id: string
+        readonly kind:
+          | "user"
+          | "assistant"
+          | "tool-call"
+          | "tool-result"
+          | "shell"
+          | "compaction"
+          | "goal"
+          | "trajectory"
+          | "system"
+        readonly messageID?: string
+        readonly callID?: string
+        readonly label: string
+        readonly quote: string
+      }>
+    }>
+    readonly unverified: ReadonlyArray<{
+      readonly requirement: string
+      readonly fact: string
+      readonly evidence: ReadonlyArray<{
+        readonly id: string
+        readonly kind:
+          | "user"
+          | "assistant"
+          | "tool-call"
+          | "tool-result"
+          | "shell"
+          | "compaction"
+          | "goal"
+          | "trajectory"
+          | "system"
+        readonly messageID?: string
+        readonly callID?: string
+        readonly label: string
+        readonly quote: string
+      }>
+    }>
+    readonly limitations: ReadonlyArray<string>
+  }
+  readonly error?: string
+}
+export type ExperimentalSessionRshAuditStartOperation<E = never> = (
+  input: ExperimentalSessionRshAuditStartInput,
+) => Effect.Effect<ExperimentalSessionRshAuditStartOutput, E>
+
 export type ExperimentalSessionRshTrajectoryInput = { readonly sessionID: Session.ID }
 export type ExperimentalSessionRshTrajectoryOutput = ReadonlyArray<{
   readonly id: string
@@ -1892,6 +2016,8 @@ export type ExperimentalSessionLogOperation<E = never> = (
 ) => Stream.Stream<ExperimentalSessionLogOutput, E>
 
 export interface ExperimentalSessionApi<E = never> {
+  readonly rshAuditStatus: ExperimentalSessionRshAuditStatusOperation<E>
+  readonly rshAuditStart: ExperimentalSessionRshAuditStartOperation<E>
   readonly rshTrajectory: ExperimentalSessionRshTrajectoryOperation<E>
   readonly rshContextReport: ExperimentalSessionRshContextReportOperation<E>
   readonly rshCodeMap: ExperimentalSessionRshCodeMapOperation<E>
@@ -3719,7 +3845,7 @@ export type ExperimentalConfigEditorReadOperation<E = never> = (
 export type ExperimentalConfigEditorSectionInput = {
   readonly scope: "global" | "project"
   readonly location?: { readonly directory?: string | undefined } | undefined
-  readonly section: "agents" | "context" | "project" | "extensions" | "policies"
+  readonly section: "agents" | "context" | "project" | "extensions" | "policies" | "audit"
   readonly text?: string
   readonly values?: Schema.Json
 }
@@ -3739,6 +3865,12 @@ export type ExperimentalConfigEditorMcpOutput = { readonly error?: string }
 export type ExperimentalConfigEditorMcpOperation<E = never> = (
   input: ExperimentalConfigEditorMcpInput,
 ) => Effect.Effect<ExperimentalConfigEditorMcpOutput, E>
+
+export type ExperimentalConfigTrajectoryDirectoryOutput = { readonly directory?: string; readonly error?: string }
+export type ExperimentalConfigTrajectoryDirectoryOperation<E = never> = () => Effect.Effect<
+  ExperimentalConfigTrajectoryDirectoryOutput,
+  E
+>
 
 export type ExperimentalConfigRolesOutput = ReadonlyArray<{
   readonly id: "architect" | "developer" | "reviewer" | "qa" | "researcher" | "coordinator"
@@ -3808,6 +3940,7 @@ export interface ExperimentalConfigApi<E = never> {
     readonly section: ExperimentalConfigEditorSectionOperation<E>
     readonly mcp: ExperimentalConfigEditorMcpOperation<E>
   }
+  readonly trajectoryDirectory: ExperimentalConfigTrajectoryDirectoryOperation<E>
   readonly roles: ExperimentalConfigRolesOperation<E>
   readonly update: ExperimentalConfigUpdateOperation<E>
 }

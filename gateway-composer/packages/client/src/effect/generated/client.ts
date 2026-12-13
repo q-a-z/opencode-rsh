@@ -91,6 +91,10 @@ import type {
   SessionEnvironmentOutput,
   SessionViewInput,
   SessionViewOutput,
+  ExperimentalSessionRshAuditStatusInput,
+  ExperimentalSessionRshAuditStatusOutput,
+  ExperimentalSessionRshAuditStartInput,
+  ExperimentalSessionRshAuditStartOutput,
   ExperimentalSessionRshTrajectoryInput,
   ExperimentalSessionRshTrajectoryOutput,
   ExperimentalSessionRshContextReportInput,
@@ -425,6 +429,7 @@ import type {
   ExperimentalConfigEditorSectionOutput,
   ExperimentalConfigEditorMcpInput,
   ExperimentalConfigEditorMcpOutput,
+  ExperimentalConfigTrajectoryDirectoryOutput,
   ExperimentalConfigRolesOutput,
   ExperimentalConfigUpdateInput,
   ExperimentalConfigUpdateOutput,
@@ -906,6 +911,20 @@ const adaptGroupSession = (raw: RawClient["server.session"]) => ({
   view: EndpointSessionView(raw),
 })
 
+const EndpointExperimentalSessionRshAuditStatus =
+  (raw: RawClient["server.session"]) => (input: ExperimentalSessionRshAuditStatusInput) =>
+    preserveEffect<ExperimentalSessionRshAuditStatusOutput>()(
+      raw["session.rshAuditStatus"]({ params: { sessionID: input["sessionID"] } }).pipe(
+        Effect.mapError(mapClientError),
+      ),
+    )
+
+const EndpointExperimentalSessionRshAuditStart =
+  (raw: RawClient["server.session"]) => (input: ExperimentalSessionRshAuditStartInput) =>
+    preserveEffect<ExperimentalSessionRshAuditStartOutput>()(
+      raw["session.rshAuditStart"]({ params: { sessionID: input["sessionID"] } }).pipe(Effect.mapError(mapClientError)),
+    )
+
 const EndpointExperimentalSessionRshTrajectory =
   (raw: RawClient["server.session"]) => (input: ExperimentalSessionRshTrajectoryInput) =>
     preserveEffect<ExperimentalSessionRshTrajectoryOutput>()(
@@ -1169,6 +1188,8 @@ const EndpointExperimentalSessionLog = (raw: RawClient["server.session"]) => (in
   )
 
 const adaptGroupExperimentalSession = (raw: RawClient["server.session"]) => ({
+  rshAuditStatus: EndpointExperimentalSessionRshAuditStatus(raw),
+  rshAuditStart: EndpointExperimentalSessionRshAuditStart(raw),
   rshTrajectory: EndpointExperimentalSessionRshTrajectory(raw),
   rshContextReport: EndpointExperimentalSessionRshContextReport(raw),
   rshCodeMap: EndpointExperimentalSessionRshCodeMap(raw),
@@ -2670,6 +2691,11 @@ const EndpointExperimentalConfigEditorMcp =
       }).pipe(Effect.mapError(mapClientError)),
     )
 
+const EndpointExperimentalConfigTrajectoryDirectory = (raw: RawClient["server.config"]) => () =>
+  preserveEffect<ExperimentalConfigTrajectoryDirectoryOutput>()(
+    raw["config.trajectoryDirectory"]({}).pipe(Effect.mapError(mapClientError)),
+  )
+
 const EndpointExperimentalConfigRoles = (raw: RawClient["server.config"]) => () =>
   preserveEffect<ExperimentalConfigRolesOutput>()(raw["config.roles"]({}).pipe(Effect.mapError(mapClientError)))
 
@@ -2696,6 +2722,7 @@ const adaptGroupExperimentalConfig = (raw: RawClient["server.config"]) => ({
     section: EndpointExperimentalConfigEditorSection(raw),
     mcp: EndpointExperimentalConfigEditorMcp(raw),
   },
+  trajectoryDirectory: EndpointExperimentalConfigTrajectoryDirectory(raw),
   roles: EndpointExperimentalConfigRoles(raw),
   update: EndpointExperimentalConfigUpdate(raw),
 })

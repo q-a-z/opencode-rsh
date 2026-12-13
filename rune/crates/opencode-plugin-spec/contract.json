@@ -134,6 +134,7 @@
     { "name": "SlotName", "rust": true, "doc": "A fixed place in the app's shell that a slot fills.", "values": [
       { "value": "window.bottom", "doc": "A full-width strip under the window content, above toasts." },
       { "value": "session.header", "doc": "The end of the session header, before the usage numbers." },
+      { "value": "session.composer.toolbar", "doc": "Actions in the active session’s composer toolbar." },
       { "value": "session.location.menu", "doc": "Rows in the session's project and location menu." },
       { "value": "session.panel.end", "doc": "The actions after the side panel's tabs." },
       { "value": "session.panel.new", "doc": "The top of the side panel's New tab view, above its launchers." },
@@ -2326,7 +2327,8 @@
       { "name": "completed", "type": "boolean", "since": "1.15", "doc": "Whether this turn has finished." }
     ] },
     { "name": "TimelineScrollOptions", "kind": "record", "doc": "Options for `Timeline:ScrollToMessage`.", "fields": [
-      { "name": "highlight", "type": "boolean?", "since": "1.15", "doc": "When true, briefly pulse-highlights the target message after scrolling." }
+      { "name": "highlight", "type": "boolean?", "since": "1.15", "doc": "When true, briefly pulse-highlights the target message after scrolling." },
+      { "name": "toolCallId", "type": "string?", "doc": "When supplied, open the exact tool call’s timeline block." }
     ] },
     { "name": "GhostTextOptions", "kind": "record", "doc": "Options for `Composer:SetGhostText`.", "fields": [
       { "name": "kind", "type": "GhostTextKind?", "since": "1.15", "doc": "Visual style for the ghost text. Defaults to `\"suggestion\"`." }
@@ -2596,6 +2598,7 @@
       { "name": "ClipboardImageAsync", "kind": "method", "since": "1.14", "yields": true, "halves": ["window"], "sig": "() -> ClipboardImageResult?", "doc": "Reads an image from the system clipboard into this plugin's `Images` store, returning its handle and pixel dimensions, or nil when the clipboard has no image. Window half only." },
       { "name": "OpenExternal", "kind": "method", "sig": "(url: string) -> ()", "doc": "Opens a URL in the system's browser." },
       { "name": "Reveal", "kind": "method", "sig": "(path: string) -> ()", "doc": "Shows a path in the system's file manager." },
+      { "name": "OpenTrajectoryFolder", "kind": "method", "halves": ["window"], "sig": "() -> ()", "doc": "Opens the local gateway's trajectory directory. Reserved for the bundled RSH settings plugin." },
       { "name": "Now", "kind": "method", "sig": "() -> number", "doc": "The wall clock in milliseconds since the Unix epoch." },
       { "name": "UtcOffset", "kind": "method", "sig": "(ms: number) -> number", "doc": "The local time zone's offset from UTC in seconds, at that time." },
       { "name": "FreePort", "kind": "method", "sig": "() -> number?", "doc": "A TCP port nothing listens on now on the loopback address, for a server or tunnel a plugin starts. Nil when the system has none." },

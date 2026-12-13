@@ -5,10 +5,11 @@ import { AI, AIError, Message, SystemPart } from "@opencode/ai/effect"
 import { Effect, Exit, type JsonSchema } from "effect"
 import { Agent } from "../agent.js"
 import { Bus } from "../bus.js"
+import { Config } from "../config.js"
 import { Database } from "../database/database.js"
 import { Instance } from "../instance/service.js"
 import { Plugin } from "../plugin/service.js"
-import { trackTrajectory } from "../rsh-insights.js"
+import { trackTrajectory, trajectoryRecording } from "../rsh-insights.js"
 import type { Instructions } from "../instructions/index.js"
 import { SessionContext } from "./context.js"
 import { SessionEvent } from "./event.js"
@@ -65,6 +66,7 @@ export const generate = Effect.fn("SessionGenerate.generate")(function* (input: 
   return yield* Effect.gen(function* () {
     yield* Plugin.awaitActivation
     const context = yield* SessionContext.Service
+    const recording = trajectoryRecording(yield* Config.Service)
     // Without history, skip context.select() (MCP flush, tool snapshot, and instruction loading) so parallel llm() calls
     // don't pay full session-preflight overhead only to discard the result.
     const prepared = yield* input.history === false
@@ -134,6 +136,7 @@ export const generate = Effect.fn("SessionGenerate.generate")(function* (input: 
         sessionID: prepared.session.id, kind: "generate", model: prepared.model.ref, request,
         tokens: (exit) => Exit.isSuccess(exit) ? SessionUsage.record(exit.value.usage, prepared.model.cost).tokens : undefined,
       },
+      recording,
     ).pipe(ModelRetry.retry)
     const send = tracked(prepared.prepared.request)
     // Providers or gateways that only accept tool_choice: "auto" reject named toolChoice (#45953). Fall back once to

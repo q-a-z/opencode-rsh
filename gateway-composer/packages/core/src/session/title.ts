@@ -12,7 +12,7 @@ import { makeLocationNode } from "@opencode/util/effect/app-node"
 import { isExactRootFallback } from "@opencode/util/session-title-fallback"
 import { TextBoundary } from "@opencode/util/text-boundary"
 import { aiClient } from "../effect/app-node-platform.js"
-import { trackTrajectory } from "../rsh-insights.js"
+import { trackTrajectory, trajectoryRecording } from "../rsh-insights.js"
 import { SessionContext } from "./context.js"
 import { SessionEvent } from "./event.js"
 import { SessionHistory } from "./history.js"
@@ -131,7 +131,7 @@ export const layer = Layer.effect(
       yield* trackTrajectory(stream, {
         sessionID: input.session.id, kind: "title", model: input.model.ref, request: prepared.request,
         tokens: () => usage?.tokens, failed: () => failed,
-      })
+      }, trajectoryRecording(config))
       yield* recordUsage
       if (failed) return
       return chunks

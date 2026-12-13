@@ -183,6 +183,8 @@ function makeRoutes(
             Effect.suspend(() => {
               const handle = internal
               if (!handle) return Effect.fail(new Error("The OpenCode API is not ready yet."))
+              if (request.method === "POST" && /^\/api\/experimental\/session\/[^/]+\/audit\/?$/.test(new URL(request.url).pathname))
+                return Effect.succeed(new Response("Session Audit must be started by the user.", { status: 403 }))
               if (Option.isSome(credential)) request.headers.set("authorization", credential.value)
               return Effect.tryPromise({
                 try: () => handle(request),

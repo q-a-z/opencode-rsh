@@ -12,6 +12,7 @@ use crate::style::UI;
 use crate::turns::{self, Block, Entry, Step};
 
 pub mod attachments;
+pub mod evidence;
 mod delivery;
 mod dividers;
 mod group_hash;

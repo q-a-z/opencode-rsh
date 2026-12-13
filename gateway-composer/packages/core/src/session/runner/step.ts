@@ -78,7 +78,7 @@ const STEP_INTERRUPTED = { type: "aborted", message: "Step interrupted" } as con
 const RESULT_MISSING = { type: "tool.result-missing", message: "Provider did not return a tool result" } as const
 
 /** Captures Location-scoped dependencies without introducing another service or execution loop. */
-export const make = Effect.gen(function* () {
+export const withTrajectory = (recording: Effect.Effect<boolean>) => Effect.gen(function* () {
   const bus = yield* Bus.Service
   const llm = yield* AI.Service
   const snapshots = yield* Snapshot.Service
@@ -194,7 +194,7 @@ export const make = Effect.gen(function* () {
             const record = publisher.record()
             return record.providerFailed || !record.finish
           },
-        })).pipe(Effect.exit)
+        }, recording)).pipe(Effect.exit)
         const streamFailure = Option.getOrUndefined(Exit.findErrorOption(stream))
         const streamDefect =
           Exit.isFailure(stream) && Cause.hasDies(stream.cause) ? Cause.squash(stream.cause) : undefined
@@ -495,3 +495,5 @@ export const makeCancel = () => {
     },
   }
 }
+
+export const make = withTrajectory(Effect.succeed(true))

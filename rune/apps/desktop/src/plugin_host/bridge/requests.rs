@@ -348,6 +348,7 @@ fn apply(app: &mut App, plugin: &std::rc::Rc<str>, request: Request, tx: &mut Tx
             }
         }
         Request::Reveal(path) => crate::open_in::reveal_abs(app, path),
+        Request::OpenTrajectoryFolder => crate::open_in::open_trajectory_folder(app),
         Request::CopyText(text) => tx.copy(text),
         Request::ReadClipboardImage { done } => {
             let done = RefCell::new(Some(done));
@@ -468,8 +469,8 @@ fn apply(app: &mut App, plugin: &std::rc::Rc<str>, request: Request, tx: &mut Tx
         Request::PromptDialog(req) => crate::plugin_host::ui::prompt_dialog::open(app, req, tx),
         Request::Embed(action) => crate::plugin_host::native::embeds::apply_action(app, plugin, action, tx),
         Request::Window(action) => crate::plugin_host::aux_windows::apply_action(app, plugin, action, tx),
-        Request::ScrollToMessage { session_id, message_id, highlight } => {
-            services::timeline::scroll_to_message(app, session_id, message_id, highlight, tx);
+        Request::ScrollToMessage { session_id, message_id, tool_call_id, highlight } => {
+            services::timeline::scroll_to_message(app, session_id, message_id, tool_call_id, highlight, tx);
         }
         Request::Announce { message, assertive } => {
             let region = if assertive { rune::LiveRegion::Assertive } else { rune::LiveRegion::Polite };

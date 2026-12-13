@@ -1,3 +1,4 @@
+import * as SessionAudit from "@opencode/core/session/audit/index"
 import { SessionMetadata } from "@opencode/schema/session-metadata"
 import * as CodeMapping from "@opencode/core/rsh-code-map"
 import { inspect as inspectContext } from "@opencode/core/rsh-context"
@@ -168,6 +169,26 @@ export const SessionHandler = HttpApiBuilder.group(Api, "server.session", (handl
                 (error) => new InvalidCursorError({ message: error.message }),
               ),
             )
+        }),
+      )
+      .handle(
+        "session.rshAuditStatus",
+        Effect.fnUntraced(function* (ctx) {
+          const info = yield* requireSession(ctx.params.sessionID)
+          return yield* SessionAudit.Service.use((audit) => audit.status(info.id)).pipe(
+            instances.provide(info),
+            Effect.mapError(() => new ServiceUnavailableError({ message: "Could not read audit availability.", service: "audit" })),
+          )
+        }),
+      )
+      .handle(
+        "session.rshAuditStart",
+        Effect.fnUntraced(function* (ctx) {
+          const info = yield* requireSession(ctx.params.sessionID)
+          return yield* SessionAudit.Service.use((audit) => audit.start(info)).pipe(
+            instances.provide(info),
+            Effect.mapError(() => new ServiceUnavailableError({ message: "Could not start the session audit.", service: "audit" })),
+          )
         }),
       )
       .handle(
@@ -505,6 +526,7 @@ export const SessionHandler = HttpApiBuilder.group(Api, "server.session", (handl
         "session.remove",
         Effect.fnUntraced(function* (ctx) {
           yield* session.remove(ctx.params.sessionID).pipe(Effect.catchTag("Session.NotFoundError", missingSession))
+          SessionAudit.forget(ctx.params.sessionID)
           return HttpApiSchema.NoContent.make()
         }),
       )

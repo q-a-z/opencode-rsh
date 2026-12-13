@@ -7,6 +7,7 @@ import { Api } from "../api"
 import type { Scope } from "@opencode/schema/config/settings-editor"
 import { fields } from "@opencode/schema/config/settings-editor"
 import { isRecord } from "@opencode/util/record"
+import { ensureTrajectoryDirectory } from "@opencode/core/rsh-insights"
 import { ProviderImport } from "@opencode/core/provider-import"
 
 const providerIDs = (entries: readonly { readonly type: string }[]) =>
@@ -69,6 +70,12 @@ export const ConfigHandler = HttpApiBuilder.group(Api, "server.config", (handler
     .handle("config.editor.read", ({ params }) => edit(params.scope))
     .handle("config.editor.section", ({ params, payload }) => save(params.scope, payload))
     .handle("config.editor.mcp", ({ params, payload }) => save(params.scope, payload))
+    .handle("config.trajectoryDirectory", () =>
+      Effect.tryPromise(ensureTrajectoryDirectory).pipe(
+        Effect.map((directory) => ({ directory })),
+        Effect.catch(() => Effect.succeed({ error: "Could not prepare the trajectory folder." })),
+      ),
+    )
     .handle("config.get", () => Config.Service.use((config) => config.entries()))
     .handle("config.roles", () => Config.Service.use((config) => Effect.map(config.entries(), configuredRoles)))
     .handle(

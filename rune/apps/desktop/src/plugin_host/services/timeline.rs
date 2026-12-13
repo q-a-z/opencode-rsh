@@ -31,6 +31,7 @@ const SEEK_TIMEOUT_SECS: f64 = 8.0;
 #[serde(rename_all = "camelCase")]
 struct TimelineScrollOptions {
     highlight: Option<bool>,
+    tool_call_id: Option<String>,
 }
 
 /// Ordered turn summary returned by `Timeline:Turns`.
@@ -53,6 +54,7 @@ pub enum TimelineNavState {
     Opening {
         session: String,
         message_id: String,
+        tool_call_id: Option<String>,
         highlight: bool,
         deadline: f64,
     },
@@ -60,6 +62,7 @@ pub enum TimelineNavState {
     Paging {
         session: String,
         message_id: String,
+        tool_call_id: Option<String>,
         highlight: bool,
         pages_loaded: usize,
         first_msg_id: Option<String>,
@@ -84,12 +87,14 @@ pub enum TimelineNavEvent {
     BeginOpening {
         session: String,
         message_id: String,
+        tool_call_id: Option<String>,
         highlight: bool,
         now: f64,
     },
     BeginPaging {
         session: String,
         message_id: String,
+        tool_call_id: Option<String>,
         highlight: bool,
         first_msg_id: Option<String>,
         now: f64,
@@ -118,16 +123,17 @@ pub enum TimelineNavEffect {
 
 pub fn step(state: &mut TimelineNavState, event: TimelineNavEvent) -> Option<TimelineNavEffect> {
     match event {
-        TimelineNavEvent::BeginOpening { session, message_id, highlight, now } => {
+        TimelineNavEvent::BeginOpening { session, message_id, tool_call_id, highlight, now } => {
             let deadline = now + SEEK_TIMEOUT_SECS;
-            *state = TimelineNavState::Opening { session, message_id, highlight, deadline };
+            *state = TimelineNavState::Opening { session, message_id, tool_call_id, highlight, deadline };
             Some(TimelineNavEffect::WakeNextFrame)
         }
-        TimelineNavEvent::BeginPaging { session, message_id, highlight, first_msg_id, now } => {
+        TimelineNavEvent::BeginPaging { session, message_id, tool_call_id, highlight, first_msg_id, now } => {
             let deadline = now + SEEK_TIMEOUT_SECS;
             *state = TimelineNavState::Paging {
                 session,
                 message_id,
+                tool_call_id,
                 highlight,
                 pages_loaded: 1,
                 first_msg_id,
@@ -209,14 +215,14 @@ pub fn build(lua: &Lua, vmx: &Rc<Vmx>, t: &Table) -> mlua::Result<()> {
         with_app("Timeline:ActiveMessage", |app| Ok(active_message(app)))
     })?;
     method(lua, t, "ScrollToMessage", move |lua, (session_id, message_id, opts): (String, String, Option<Value>)| {
-        let highlight = match opts {
+        let (highlight, tool_call_id) = match opts {
             Some(v) if !v.is_nil() => {
                 let decoded: TimelineScrollOptions = Data::from_lua(v, lua)?
                     .decode()
                     .map_err(|e| mlua::Error::runtime(format!("TimelineScrollOptions: {e}")))?;
-                decoded.highlight.unwrap_or(false)
+                (decoded.highlight.unwrap_or(false), decoded.tool_call_id)
             }
-            _ => false,
+            _ => (false, None),
         };
         if message_id.is_empty() {
             return Ok(false);
@@ -233,7 +239,7 @@ pub fn build(lua: &Lua, vmx: &Rc<Vmx>, t: &Table) -> mlua::Result<()> {
                 }
                 session_id
             };
-            cx::ask(&plugin, Request::ScrollToMessage { session_id: target_sid, message_id, highlight });
+            cx::ask(&plugin, Request::ScrollToMessage { session_id: target_sid, message_id, tool_call_id, highlight });
             Ok(true)
         })
     })?;
@@ -468,6 +474,11 @@ fn find_row_for_message(app: &App, sid: &str, message_id: &str) -> Option<(Strin
             RowContent::UserImages { id, .. } if id == message_id => {
                 return Some((r.key.clone(), true));
             }
+            RowContent::Notice { message, .. } | RowContent::Compaction { message, .. }
+                if t.messages.get(*message).is_some_and(|entry| entry.id() == message_id) =>
+            {
+                return Some((r.key.clone(), false));
+            }
             RowContent::TurnText { message, .. } | RowContent::Error { message, .. } => {
                 if matches!(t.messages.get(*message), Some(Message::Assistant(a)) if a.id == message_id)
                     || turn_first_assistant_id(t, *message).as_deref() == Some(message_id)
@@ -505,7 +516,7 @@ fn apply_effect(effect: Option<TimelineNavEffect>, tx: &mut Tx) {
 }
 
 /// Executes `Timeline:ScrollToMessage` (switching to `session_id` when known and not active).
-pub fn scroll_to_message(app: &mut App, session_id: String, message_id: String, highlight: bool, tx: &mut Tx) {
+pub fn scroll_to_message(app: &mut App, session_id: String, message_id: String, tool_call_id: Option<String>, highlight: bool, tx: &mut Tx) {
     let sid = if session_id.is_empty() {
         let Some(active) = app.active_session_id().map(str::to_owned) else { return };
         active
@@ -520,16 +531,16 @@ pub fn scroll_to_message(app: &mut App, session_id: String, message_id: String, 
         let now = tx.clock();
         let eff = step(
             &mut app.kernel.slots.get_mut(&TIMELINE_NAV).state,
-            TimelineNavEvent::BeginOpening { session: sid, message_id, highlight, now },
+            TimelineNavEvent::BeginOpening { session: sid, message_id, tool_call_id, highlight, now },
         );
         apply_effect(eff, tx);
         return;
     }
-    seek_in_active_session(app, &sid, message_id, highlight, tx);
+    seek_in_active_session(app, &sid, message_id, tool_call_id, highlight, tx);
 }
 
-fn seek_in_active_session(app: &mut App, sid: &str, message_id: String, highlight: bool, tx: &mut Tx) {
-    if scroll_loaded(app, sid, &message_id, highlight, tx) {
+fn seek_in_active_session(app: &mut App, sid: &str, message_id: String, tool_call_id: Option<String>, highlight: bool, tx: &mut Tx) {
+    if scroll_loaded(app, sid, &message_id, tool_call_id.as_deref(), highlight, tx) {
         return;
     }
     if app.live() && session_view::TimelineHost::more_above(app, sid) {
@@ -540,6 +551,7 @@ fn seek_in_active_session(app: &mut App, sid: &str, message_id: String, highligh
             TimelineNavEvent::BeginPaging {
                 session: sid.to_owned(),
                 message_id,
+                tool_call_id,
                 highlight,
                 first_msg_id,
                 now,
@@ -552,8 +564,15 @@ fn seek_in_active_session(app: &mut App, sid: &str, message_id: String, highligh
     }
 }
 
-fn scroll_loaded(app: &mut App, sid: &str, message_id: &str, highlight: bool, tx: &mut Tx) -> bool {
-    let Some((row_key, is_user)) = find_row_for_message(app, sid, message_id) else {
+fn scroll_loaded(app: &mut App, sid: &str, message_id: &str, tool_call_id: Option<&str>, highlight: bool, tx: &mut Tx) -> bool {
+    let tool_row = tool_call_id.and_then(|id| {
+        session_view::timeline::evidence::tool_row(app, app.transcripts.get(sid)?, message_id, id)
+    });
+    if let (Some(row), Some(id)) = (&tool_row, tool_call_id) {
+        session_view::disclosure::set_open(app, row, true);
+        session_view::disclosure::set_open(app, &session_view::tools::key(id), true);
+    }
+    let Some((row_key, is_user)) = tool_row.map(|row| (row, false)).or_else(|| find_row_for_message(app, sid, message_id)) else {
         return false;
     };
     tx.instant();
@@ -634,24 +653,24 @@ pub fn poll(app: &mut App, tx: &mut Tx) -> bool {
                 changed
             }
         }
-        TimelineNavState::Opening { session, message_id, highlight, deadline } => {
+        TimelineNavState::Opening { session, message_id, tool_call_id, highlight, deadline } => {
             if tx.clock() + 1e-3 >= deadline {
                 let _ = step(&mut app.kernel.slots.get_mut(&TIMELINE_NAV).state, TimelineNavEvent::Tick { now: tx.clock() });
                 return true;
             }
             if app.active_session_id() == Some(session.as_str()) && app.transcripts.contains_key(&session) {
-                seek_in_active_session(app, &session, message_id, highlight, tx);
+                seek_in_active_session(app, &session, message_id, tool_call_id, highlight, tx);
                 return true;
             }
             tx.wake_at(deadline);
             changed
         }
-        TimelineNavState::Paging { session, message_id, highlight, pages_loaded, first_msg_id, deadline } => {
+        TimelineNavState::Paging { session, message_id, tool_call_id, highlight, pages_loaded, first_msg_id, deadline } => {
             if app.active_session_id() != Some(session.as_str()) || !app.live() || tx.clock() + 1e-3 >= deadline {
                 let _ = step(&mut app.kernel.slots.get_mut(&TIMELINE_NAV).state, TimelineNavEvent::Clear);
                 return true;
             }
-            if scroll_loaded(app, &session, &message_id, highlight, tx) {
+            if scroll_loaded(app, &session, &message_id, tool_call_id.as_deref(), highlight, tx) {
                 return true;
             }
             let cur_first = first_message_id(app, &session);

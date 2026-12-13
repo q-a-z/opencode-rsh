@@ -22,7 +22,7 @@ import { Bus } from "../bus.js"
 import { Config } from "../config.js"
 import { Database } from "../database/database.js"
 import { aiClient } from "../effect/app-node-platform.js"
-import { trackTrajectory } from "../rsh-insights.js"
+import { trackTrajectory, trajectoryRecording } from "../rsh-insights.js"
 import { Flag } from "../flag.js"
 import { Job } from "../job.js"
 import { Model } from "../model.js"
@@ -884,7 +884,7 @@ export const layer = Layer.effect(
         )
         return trackTrajectory(received, {
           sessionID, kind: "compaction", model: context.model.ref, request, tokens: () => usage?.tokens,
-        })
+        }, trajectoryRecording(config))
       })
     }
 

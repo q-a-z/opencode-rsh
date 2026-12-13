@@ -96,7 +96,7 @@ export type MenuName = "session.panel" | "server.add" | "server.row" | "session.
 export type MenubarMenu = "app" | "file" | "edit" | "view" | "go" | "window" | "help"
 
 --- A fixed place in the app's shell that a slot fills.
-export type SlotName = "window.bottom" | "session.header" | "session.location.menu" | "session.panel.end" | "session.panel.new" | "session.panel.new.list" | "home.main" | "new-session.composer.after" | "session.message.footer" | "session.message.menu" | "sidebar.section" | "sidebar.header" | "window.overlay"
+export type SlotName = "window.bottom" | "session.header" | "session.composer.toolbar" | "session.location.menu" | "session.panel.end" | "session.panel.new" | "session.panel.new.list" | "home.main" | "new-session.composer.after" | "session.message.footer" | "session.message.menu" | "sidebar.section" | "sidebar.header" | "window.overlay"
 
 --- A host settings page a settings page can add a section to.
 export type HostSettingsPage = "general" | "appearance" | "policies" | "agents" | "extensions-mcp" | "extensions-configuration" | "project" | "servers"
@@ -7193,6 +7193,8 @@ export type TurnSummary = {
 export type TimelineScrollOptions = {
     --- When true, briefly pulse-highlights the target message after scrolling.
     highlight: boolean?,
+    --- When supplied, open the exact tool call’s timeline block.
+    toolCallId: string?,
 }
 
 --- Options for `Composer:SetGhostText`.
@@ -7665,6 +7667,8 @@ export type SystemService = {
     OpenExternal: (self: SystemService, url: string) -> (),
     --- Shows a path in the system's file manager.
     Reveal: (self: SystemService, path: string) -> (),
+    --- Opens the local gateway's trajectory directory. Reserved for the bundled RSH settings plugin.
+    OpenTrajectoryFolder: (self: SystemService) -> (),
     --- The wall clock in milliseconds since the Unix epoch.
     Now: (self: SystemService) -> number,
     --- The local time zone's offset from UTC in seconds, at that time.

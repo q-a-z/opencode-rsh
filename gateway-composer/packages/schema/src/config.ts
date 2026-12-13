@@ -14,6 +14,7 @@ import { ConfigFormatter } from "./config/formatter.js"
 import { ConfigLSP } from "./config/lsp.js"
 import { ConfigMCP } from "./config/mcp.js"
 import { ConfigModel } from "./config/model.js"
+import { Model } from "./model.js"
 import { ConfigPlugin } from "./config/plugin.js"
 import { ConfigPolicy } from "./config/policy.js"
 import { ConfigProvider } from "./config/provider.js"
@@ -84,6 +85,8 @@ export class Info extends Schema.Class<Info>("Config.Info")({
   media: ConfigMedia.Info.pipe(optional).annotate({
     description: "Media processing configuration",
   }),
+  audit_model: Model.Ref.pipe(optional),
+  trajectory_recording: Schema.optionalKey(Schema.Boolean),
   tool_output: ConfigToolOutput.Info.pipe(optional).annotate({
     description: "Tool output truncation thresholds",
   }),

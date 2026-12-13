@@ -147,6 +147,39 @@ pub(crate) fn reveal_abs(s: &mut App, abs_path: String) {
     let _ = (s, abs_path);
 }
 
+pub(crate) fn open_trajectory_folder(app: &App) {
+    if !app.can_reveal_outside() {
+        return;
+    }
+    app.job(|server| {
+        let result = if server.is_local() {
+            server.write("POST", "/api/experimental/config/trajectory-directory", None)
+                .map_err(|error| error.to_string())
+                .and_then(|value| {
+                    let path = value["directory"].as_str().ok_or_else(|| {
+                        value["error"].as_str().unwrap_or("Gateway did not return a trajectory folder.").to_owned()
+                    })?;
+                    let verified = browser_policy::verify_local_path(path).map_err(|error| error.to_string())?;
+                    if !verified.is_dir || std::path::Path::new(&verified.path).file_name().and_then(|name| name.to_str()) != Some("trajectory") {
+                        return Err("The gateway did not return a local trajectory folder.".into());
+                    }
+                    if !opencode_plugin_runtime::open_path::open_local_path(std::path::Path::new(&verified.path)) {
+                        return Err("Could not open the trajectory folder.".into());
+                    }
+                    Ok(())
+                })
+        } else {
+            Err("The trajectory folder is on a remote server.".into())
+        };
+        Box::new(move |app: &mut App, tx: &mut Tx| {
+            if let Err(message) = result {
+                crate::status_toast::fail(app, opencode_i18n::t!("common.requestFailed"), message);
+                tx.instant();
+            }
+        })
+    });
+}
+
 impl App {
     /// Opening only works where the server shares this machine's files.
     pub fn can_open_in(&self) -> bool {

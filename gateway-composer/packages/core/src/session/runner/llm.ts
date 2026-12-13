@@ -37,6 +37,7 @@ import { makeLocationNode } from "@opencode/util/effect/app-node"
 import { aiClient } from "../../effect/app-node-platform.js"
 import { StepFailedError } from "../error.js"
 import { SessionRunnerRetry } from "./retry.js"
+import { trajectoryRecording } from "../../rsh-insights.js"
 import { SessionStep } from "./step.js"
 import { PersistentPty } from "../../persistent-pty/index.js"
 import { ToolOutput } from "../../tool-output.js"
@@ -73,7 +74,7 @@ const layer = Layer.effect(
     const hooks = yield* PluginHooks.Service
     const jobs = yield* Job.Service
     const title = yield* SessionTitle.Service
-    const steps = yield* SessionStep.make
+    const steps = yield* SessionStep.withTrajectory(trajectoryRecording(config))
     const cwd = yield* SessionCwd.make
     const pty = yield* PersistentPty.Service
     const handoff = yield* ServerHandoff.Service

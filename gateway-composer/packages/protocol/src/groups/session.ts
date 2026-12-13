@@ -1,3 +1,4 @@
+import * as SessionAudit from "@opencode/schema/session-audit"
 import { CodeMap, CodeMapQuery, ContextReport } from "@opencode/schema/rsh-insights"
 import { SessionMessage } from "@opencode/schema/session-message"
 import { SessionInbox } from "@opencode/schema/session-inbox"
@@ -173,6 +174,20 @@ export const makeSessionGroup = <I extends HttpApiMiddleware.AnyId, S, FormI ext
             "Retrieve sessions in the requested order. Items keep that order across pages; use cursor.next or cursor.previous to move through the ordered list.",
         }),
       ),
+    )
+    .add(
+      HttpApiEndpoint.get("session.rshAuditStatus", "/api/experimental/session/:sessionID/audit", {
+        params: { sessionID: Session.ID },
+        success: SessionAudit.Status,
+        error: [SessionNotFoundError, ServiceUnavailableError],
+      }).annotateMerge(OpenApi.annotations({ identifier: "experimental.session.rshAuditStatus" })),
+    )
+    .add(
+      HttpApiEndpoint.post("session.rshAuditStart", "/api/experimental/session/:sessionID/audit", {
+        params: { sessionID: Session.ID },
+        success: SessionAudit.Status,
+        error: [SessionNotFoundError, ServiceUnavailableError],
+      }).annotateMerge(OpenApi.annotations({ identifier: "experimental.session.rshAuditStart" })),
     )
     .add(
       HttpApiEndpoint.get("session.rshTrajectory", "/api/experimental/session/:sessionID/trajectory", {

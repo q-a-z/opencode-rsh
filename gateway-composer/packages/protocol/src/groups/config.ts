@@ -70,6 +70,12 @@ export const ConfigGroup = HttpApiGroup.make("server.config")
     payload: Schema.Struct({ ...SettingsEditor.McpAction.fields, create: Schema.optionalKey(Schema.Boolean) }),
     success: SettingsEditor.Result,
   }).annotateMerge(OpenApi.annotations({ identifier: "experimental.config.editor.mcp" })))
+  .add(HttpApiEndpoint.post("config.trajectoryDirectory", "/api/experimental/config/trajectory-directory", {
+    success: Schema.Struct({
+      directory: Schema.optionalKey(Schema.String),
+      error: Schema.optionalKey(Schema.String),
+    }),
+  }).annotateMerge(OpenApi.annotations({ identifier: "experimental.config.trajectoryDirectory" })))
   .add(HttpApiEndpoint.get("config.roles", "/api/experimental/config/agent-roles", {
     success: Schema.Array(Role),
   }).annotateMerge(OpenApi.annotations({ identifier: "experimental.config.roles" })))

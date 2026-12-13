@@ -398,6 +398,7 @@ The clipboard, the system browser and file manager, and the clock. Halves: windo
 | `:ClipboardImageAsync` | `() -> ClipboardImageResult?` | Reads an image from the system clipboard into this plugin's `Images` store, returning its handle and pixel dimensions, or nil when the clipboard has no image. Window half only. Yields. Since 1.14. |
 | `:OpenExternal` | `(url: string) -> ()` | Opens a URL in the system's browser. |
 | `:Reveal` | `(path: string) -> ()` | Shows a path in the system's file manager. |
+| `:OpenTrajectoryFolder` | `() -> ()` | Opens the local gateway's trajectory directory. Reserved for the bundled RSH settings plugin. |
 | `:Now` | `() -> number` | The wall clock in milliseconds since the Unix epoch. |
 | `:UtcOffset` | `(ms: number) -> number` | The local time zone's offset from UTC in seconds, at that time. |
 | `:FreePort` | `() -> number?` | A TCP port nothing listens on now on the loopback address, for a server or tunnel a plugin starts. Nil when the system has none. |
@@ -1009,6 +1010,7 @@ A fixed place in the app's shell that a slot fills.
 |---|---|
 | `"window.bottom"` | A full-width strip under the window content, above toasts. |
 | `"session.header"` | The end of the session header, before the usage numbers. |
+| `"session.composer.toolbar"` | Actions in the active session’s composer toolbar. |
 | `"session.location.menu"` | Rows in the session's project and location menu. |
 | `"session.panel.end"` | The actions after the side panel's tabs. |
 | `"session.panel.new"` | The top of the side panel's New tab view, above its launchers. |
@@ -4821,6 +4823,7 @@ Options for `Timeline:ScrollToMessage`.
 | Field | Type | Description |
 |---|---|---|
 | `highlight` | `boolean?` | When true, briefly pulse-highlights the target message after scrolling. Since 1.15. |
+| `toolCallId` | `string?` | When supplied, open the exact tool call’s timeline block. |
 
 ### GhostTextOptions
 

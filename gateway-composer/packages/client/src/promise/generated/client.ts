@@ -85,6 +85,10 @@ import type {
   SessionEnvironmentOutput,
   SessionViewInput,
   SessionViewOutput,
+  ExperimentalSessionRshAuditStatusInput,
+  ExperimentalSessionRshAuditStatusOutput,
+  ExperimentalSessionRshAuditStartInput,
+  ExperimentalSessionRshAuditStartOutput,
   ExperimentalSessionRshTrajectoryInput,
   ExperimentalSessionRshTrajectoryOutput,
   ExperimentalSessionRshContextReportInput,
@@ -429,6 +433,7 @@ import type {
   ExperimentalConfigEditorSectionOutput,
   ExperimentalConfigEditorMcpInput,
   ExperimentalConfigEditorMcpOutput,
+  ExperimentalConfigTrajectoryDirectoryOutput,
   ExperimentalConfigRolesOutput,
   ExperimentalConfigUpdateInput,
   ExperimentalConfigUpdateOutput,
@@ -1171,6 +1176,28 @@ export function make(options: ClientOptions) {
     },
     experimental: {
       session: {
+        rshAuditStatus: (input: ExperimentalSessionRshAuditStatusInput, requestOptions?: RequestOptions) =>
+          request<ExperimentalSessionRshAuditStatusOutput>(
+            {
+              method: "GET",
+              path: `/api/experimental/session/${encodeURIComponent(input.sessionID)}/audit`,
+              successStatus: 200,
+              declaredStatuses: [400, 401, 404, 503],
+              empty: false,
+            },
+            requestOptions,
+          ),
+        rshAuditStart: (input: ExperimentalSessionRshAuditStartInput, requestOptions?: RequestOptions) =>
+          request<ExperimentalSessionRshAuditStartOutput>(
+            {
+              method: "POST",
+              path: `/api/experimental/session/${encodeURIComponent(input.sessionID)}/audit`,
+              successStatus: 200,
+              declaredStatuses: [400, 401, 404, 503],
+              empty: false,
+            },
+            requestOptions,
+          ),
         rshTrajectory: (input: ExperimentalSessionRshTrajectoryInput, requestOptions?: RequestOptions) =>
           request<{ readonly data: ExperimentalSessionRshTrajectoryOutput }>(
             {
@@ -2647,6 +2674,17 @@ export function make(options: ClientOptions) {
               requestOptions,
             ),
         },
+        trajectoryDirectory: (requestOptions?: RequestOptions) =>
+          request<ExperimentalConfigTrajectoryDirectoryOutput>(
+            {
+              method: "POST",
+              path: `/api/experimental/config/trajectory-directory`,
+              successStatus: 200,
+              declaredStatuses: [400, 401, 404],
+              empty: false,
+            },
+            requestOptions,
+          ),
         roles: (requestOptions?: RequestOptions) =>
           request<ExperimentalConfigRolesOutput>(
             {

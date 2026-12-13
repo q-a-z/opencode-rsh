@@ -2750,6 +2750,8 @@ export type ConfigEntry =
         media?: {
           image?: { auto_resize?: boolean; max_width?: number; max_height?: number; max_base64_bytes?: number }
         }
+        audit_model?: ModelRef
+        trajectory_recording?: boolean
         tool_output?: { max_lines?: number; max_bytes?: number }
         mcp?: {
           timeout?: { startup?: number; catalog?: number; execution?: number }
@@ -4217,6 +4219,126 @@ export type SessionEnvironmentOutput = void
 export type SessionViewInput = { readonly sessionID: string; readonly idle: number }
 
 export type SessionViewOutput = void
+
+export type ExperimentalSessionRshAuditStatusInput = { readonly sessionID: string }
+
+export type ExperimentalSessionRshAuditStatusOutput = {
+  enabled: boolean
+  reason?: string
+  state: "idle" | "running" | "completed" | "failed"
+  report?: {
+    providerID: string
+    modelID: string
+    messages: number
+    trajectoryCalls: number
+    chunks: number
+    totalChunks: number
+    confirmed: Array<{
+      requirement: string
+      fact: string
+      evidence: Array<{
+        id: string
+        kind:
+          | "user"
+          | "assistant"
+          | "tool-call"
+          | "tool-result"
+          | "shell"
+          | "compaction"
+          | "goal"
+          | "trajectory"
+          | "system"
+        messageID?: string
+        callID?: string
+        label: string
+        quote: string
+      }>
+    }>
+    unverified: Array<{
+      requirement: string
+      fact: string
+      evidence: Array<{
+        id: string
+        kind:
+          | "user"
+          | "assistant"
+          | "tool-call"
+          | "tool-result"
+          | "shell"
+          | "compaction"
+          | "goal"
+          | "trajectory"
+          | "system"
+        messageID?: string
+        callID?: string
+        label: string
+        quote: string
+      }>
+    }>
+    limitations: Array<string>
+  }
+  error?: string
+}
+
+export type ExperimentalSessionRshAuditStartInput = { readonly sessionID: string }
+
+export type ExperimentalSessionRshAuditStartOutput = {
+  enabled: boolean
+  reason?: string
+  state: "idle" | "running" | "completed" | "failed"
+  report?: {
+    providerID: string
+    modelID: string
+    messages: number
+    trajectoryCalls: number
+    chunks: number
+    totalChunks: number
+    confirmed: Array<{
+      requirement: string
+      fact: string
+      evidence: Array<{
+        id: string
+        kind:
+          | "user"
+          | "assistant"
+          | "tool-call"
+          | "tool-result"
+          | "shell"
+          | "compaction"
+          | "goal"
+          | "trajectory"
+          | "system"
+        messageID?: string
+        callID?: string
+        label: string
+        quote: string
+      }>
+    }>
+    unverified: Array<{
+      requirement: string
+      fact: string
+      evidence: Array<{
+        id: string
+        kind:
+          | "user"
+          | "assistant"
+          | "tool-call"
+          | "tool-result"
+          | "shell"
+          | "compaction"
+          | "goal"
+          | "trajectory"
+          | "system"
+        messageID?: string
+        callID?: string
+        label: string
+        quote: string
+      }>
+    }>
+    limitations: Array<string>
+  }
+  error?: string
+}
 
 export type ExperimentalSessionRshTrajectoryInput = { readonly sessionID: string }
 
@@ -5889,7 +6011,7 @@ export type ExperimentalConfigEditorReadOutput = {
 export type ExperimentalConfigEditorSectionInput = {
   readonly scope: "global" | "project"
   readonly location?: { readonly directory?: string | undefined } | undefined
-  readonly section: "agents" | "context" | "project" | "extensions" | "policies"
+  readonly section: "agents" | "context" | "project" | "extensions" | "policies" | "audit"
   readonly text?: string | undefined
   readonly values?: JsonValue | undefined
 }
@@ -5937,6 +6059,8 @@ export type ExperimentalConfigEditorMcpInput = {
 }
 
 export type ExperimentalConfigEditorMcpOutput = { error?: string }
+
+export type ExperimentalConfigTrajectoryDirectoryOutput = { directory?: string; error?: string }
 
 export type ExperimentalConfigRolesOutput = Array<{
   id: "architect" | "developer" | "reviewer" | "qa" | "researcher" | "coordinator"

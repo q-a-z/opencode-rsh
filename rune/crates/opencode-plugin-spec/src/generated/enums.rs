@@ -150,6 +150,8 @@ string_enum! {
         WindowBottom = "window.bottom",
         /// The end of the session header, before the usage numbers.
         SessionHeader = "session.header",
+        /// Actions in the active session’s composer toolbar.
+        SessionComposerToolbar = "session.composer.toolbar",
         /// Rows in the session's project and location menu.
         SessionLocationMenu = "session.location.menu",
         /// The actions after the side panel's tabs.

@@ -93,6 +93,7 @@ pub enum Request {
     OpenLink { href: String, tool_sid: Option<Option<String>>, in_tool: bool },
     OpenExternal(String),
     Reveal(String),
+    OpenTrajectoryFolder,
     CopyText(String),
     /// Reads an image from the OS/browser clipboard into the plugin's `Images` store (`Audio:ClipboardImageAsync`).
     ReadClipboardImage { done: rune_luau::Completer },
@@ -130,7 +131,7 @@ pub enum Request {
     /// Mutation on a plugin-contributed floating / auxiliary window (`Windows`).
     Window(crate::plugin_host::aux_windows::WindowAction),
     /// Scrolls the session timeline to `message_id` (`Timeline:ScrollToMessage`).
-    ScrollToMessage { session_id: String, message_id: String, highlight: bool },
+    ScrollToMessage { session_id: String, message_id: String, tool_call_id: Option<String>, highlight: bool },
     /// Announces status text to assistive technology (`App:Announce`).
     Announce { message: String, assertive: bool },
     /// Sets or clears a plugin's inline composer ghost text (`Composer:SetGhostText` / `ClearGhostText`).

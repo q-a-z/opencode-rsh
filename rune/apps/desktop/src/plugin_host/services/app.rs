@@ -140,6 +140,13 @@ pub fn build(lua: &Lua, vmx: &Rc<Vmx>, name: &str, t: &Table) -> mlua::Result<()
         cx::ask(&q, Request::Reveal(path));
         Ok(())
     })?;
+    if is_window && p.as_ref() == "rsh2-settings" {
+        let q = p.clone();
+        method(lua, t, "OpenTrajectoryFolder", move |_, ()| {
+            cx::ask(&q, Request::OpenTrajectoryFolder);
+            Ok(())
+        })?;
+    }
     let pid_open = p.clone();
     method(lua, t, "OpenPath", move |_, path: String| Ok(open_confined_path(&pid_open, &path)))?;
     method(lua, t, "Now", |_, ()| {

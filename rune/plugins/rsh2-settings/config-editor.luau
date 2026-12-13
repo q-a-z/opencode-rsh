@@ -36,6 +36,7 @@ local function mount(ctx: WindowContext)
     local Servers = ctx:GetService("Servers")
     local Layout = ctx:GetService("Layout")
     local Dialog = ctx:GetService("Dialog")
+    local System = ctx:GetService("System")
 
     local function active(): string
         return Servers:Current() or "local"
@@ -489,6 +490,7 @@ local function mount(ctx: WindowContext)
                 return {
                     compaction = if next(compaction) then compaction else nil,
                     tool_output = if lines or bytes then { max_lines = lines, max_bytes = bytes } else nil,
+                    trajectory_recording = form.trajectory_recording,
                 }
             end
             if id == "project" then
@@ -623,6 +625,24 @@ local function mount(ctx: WindowContext)
                                     signal:Fire()
                                 end) })),
                         field("subagent_depth", "Subagent depth", "Gateway default"),
+                    }) else nil,
+                    if ready and id == "context" then ui.settingsList({ title = "Trajectory" }, {
+                        ui.settingsRow({
+                            id = "cfg-trajectory-recording", title = "Record trajectory",
+                            description = "Records model calls for all sessions on this server. Required for Audit.",
+                        }, ui.switch({
+                            key = "rsh2-config-trajectory-recording", label = "Record trajectory",
+                            checked = form.trajectory_recording ~= false, disabled = disabled,
+                            onChange = view:Handler(function(event: any)
+                                form.trajectory_recording = event.checked == true; signal:Fire()
+                            end),
+                        })),
+                        if Server:IsLocal() then ui.settingsRow({
+                            id = "cfg-trajectory-folder", title = "Trajectory folder",
+                        }, ui.button({
+                            key = "rsh2-config-open-trajectory-folder", text = "Open folder",
+                            onPress = view:Handler(function() System:OpenTrajectoryFolder() end),
+                        })) else nil,
                     }) else nil,
                     if ready and id == "context" then ui.settingsList({ title = "Context and tool output" }, {
                         toggle("auto", "Automatic compaction"),

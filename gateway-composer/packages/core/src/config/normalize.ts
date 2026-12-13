@@ -233,6 +233,8 @@ export function normalize(input: unknown): Result {
     snapshots: Info.fields.snapshots,
     media: Info.fields.media,
     tool_output: Info.fields.tool_output,
+    audit_model: Info.fields.audit_model,
+    trajectory_recording: Info.fields.trajectory_recording,
     websearch: Info.fields.websearch,
     worktree: Info.fields.worktree,
     warming: Info.fields.warming,

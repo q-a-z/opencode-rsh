@@ -39,7 +39,7 @@ pub(super) fn composer_dock(s: &App, p: &Pal) -> El {
         crate::speech::listening(s),
         crate::plugin_host::surfaces_version(s),
         (
-            crate::plugin_host::ui::tooltip::slot_version_any(s, &["pill:"]),
+            crate::plugin_host::ui::tooltip::slot_version_any(s, &["pill:", "slot:session.composer.toolbar:"]),
             crate::plugin_host::services::composer_state::ghost_version(s),
         ),
         (session_ver, is_child),
@@ -405,6 +405,9 @@ fn toolbar_items(s: &App, p: &Pal, scope: &str, queues: bool) -> Vec<El> {
     let redesigned = scope.is_empty() && !s.kernel.slots.get(&crate::add_menu::ADD_MENU).shell();
     if redesigned {
         out.extend(controls::buttons(s, p));
+        if let Route::Session { id, .. } = &*s.route {
+            out.extend(crate::plugin_host::ui::slots::slot(s, p, "session.composer.toolbar", id));
+        }
         out.push(spacer().key("composer-toolbar-spacer").min_w(0.0));
     }
     if !s.kernel.slots.get(&crate::add_menu::ADD_MENU).shell() {

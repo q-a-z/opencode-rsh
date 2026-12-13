@@ -1,11 +1,12 @@
 import { randomUUID } from "node:crypto"
-import { appendFile, mkdir, open, unlink } from "node:fs/promises"
+import { appendFile, mkdir, open, realpath, unlink } from "node:fs/promises"
 import path from "node:path"
 import { Global } from "@opencode/util/global"
 import type { LLMRequest } from "@opencode/ai/effect"
 import { TrajectoryEntry, type ContextEstimate } from "@opencode/schema/rsh-insights"
 import type { TokenUsage } from "@opencode/schema/token-usage"
 import { Clock, Effect, Exit, Schema } from "effect"
+import type { Config } from "./config.js"
 import { Token } from "./util/token.js"
 
 // A live session writes one row per step, title, generate and compaction, so a file has to bound
@@ -19,6 +20,12 @@ const KEEP_BYTES = 1_048_576
 // relocated - and tested - without a restart.
 function trajectoryDir() {
   return path.join(process.env.OPENCODE_RSH_INSIGHTS_DIR ?? path.join(Global.Path.data, "rsh-insights"), "trajectory")
+}
+
+export async function ensureTrajectoryDirectory() {
+  const directory = trajectoryDir()
+  await mkdir(directory, { recursive: true, mode: 0o700 })
+  return realpath(directory)
 }
 
 const decodeRow = Schema.decodeUnknownSync(TrajectoryEntry)
@@ -127,6 +134,8 @@ function estimate(request: LLMRequest): ContextEstimate {
   return { categories: [...totals].map(([kind, tokens]) => ({ id: null, kind, label: kind, tokens })), largest, media }
 }
 
+export const trajectoryRecording = (config: Config.Interface) => config.trajectoryRecording?.() ?? Effect.succeed(true)
+
 export function trackTrajectory<A, E, R>(
   effect: Effect.Effect<A, E, R>,
   info: {
@@ -138,10 +147,12 @@ export function trackTrajectory<A, E, R>(
     tokens: (exit: Exit.Exit<A, E>) => TokenUsage.Info | undefined
     failed?: () => boolean
   },
+  recording = Effect.succeed(true),
 ) {
   return Effect.gen(function* () {
     const time = yield* Clock.currentTimeMillis
     return yield* effect.pipe(Effect.onExit((exit) => Effect.gen(function* () {
+      if (!(yield* recording)) return
       const end = yield* Clock.currentTimeMillis
       yield* Effect.tryPromise(() => recordTrajectory(info.sessionID, {
         messageID: info.messageID ?? "",
@@ -168,7 +179,7 @@ export async function discardTrajectory(sessionID: string) {
   })
 }
 
-export async function readTrajectory(sessionID: string) {
+export async function readTrajectory(sessionID: string, allRetained = false) {
   const file = await open(trajectoryFile(sessionID), "r").catch((error: NodeJS.ErrnoException) => {
     if (error.code === "ENOENT") return undefined
     throw error
@@ -176,11 +187,12 @@ export async function readTrajectory(sessionID: string) {
   if (!file) return []
   try {
     const { size } = await file.stat()
-    const start = Math.max(0, size - 1_048_576)
+    const start = Math.max(0, size - (allRetained ? MAX_FILE_BYTES : KEEP_BYTES))
     const buffer = Buffer.alloc(size - start)
     const { bytesRead } = await file.read(buffer, 0, buffer.length, start)
     const lines = buffer.subarray(0, bytesRead).toString("utf8").split("\n").slice(start === 0 ? 0 : 1)
-    return lines.filter(Boolean).slice(-200).reverse().flatMap((line) => {
+    const rows = lines.filter(Boolean)
+    return (allRetained ? rows : rows.slice(-200)).reverse().flatMap((line) => {
       try { return [decodeRow(JSON.parse(line))] } catch { return [] }
     })
   } finally {
