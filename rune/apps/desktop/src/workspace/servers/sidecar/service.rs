@@ -381,7 +381,9 @@ enum SpawnClock {
 }
 
 /// contenderPool() (packages/client/src/service-contender.ts:61-118).
-struct ContenderPool {
+struct ContenderPool<'a> {
+    file: &'a Path,
+    stopping: &'a AtomicBool,
     contenders: Vec<Contender>,
     failure: Option<String>,
     timing: EnsureTiming,
@@ -389,9 +391,12 @@ struct ContenderPool {
     clock: SpawnClock,
 }
 
-impl ContenderPool {
-    fn new(timing: EnsureTiming) -> Self {
+impl<'a> ContenderPool<'a> {
+    fn new(opts: &EnsureOptions<'a>, stopping: &'a AtomicBool) -> Self {
+        let timing = opts.timing;
         Self {
+            file: opts.file,
+            stopping,
             contenders: Vec::new(),
             failure: None,
             timing,
@@ -484,8 +489,32 @@ impl ContenderPool {
     }
 }
 
-impl Drop for ContenderPool {
+impl Drop for ContenderPool<'_> {
     fn drop(&mut self) {
+        if self.stopping.load(Ordering::Acquire) {
+            // The desktop stops the registered service after startup releases this pool.
+            // A child that has yet to register is still owned by its Child handle here.
+            let registered = read_info(self.file).map(|info| info.pid);
+            for item in &mut self.contenders {
+                if Some(item.pid) != registered && item.poll_exited().is_none() {
+                    process::terminate_graceful(item.pid);
+                    if let Some(child) = item.child.as_mut() {
+                        // This process may have registered between the read and the signal.
+                        // Give its shutdown hooks time to dispose any workers it started.
+                        for _ in 0..self.timing.stop_poll_attempts {
+                            if !matches!(child.try_wait(), Ok(None)) {
+                                break;
+                            }
+                            std::thread::sleep(self.timing.stop_poll_interval);
+                        }
+                        if matches!(child.try_wait(), Ok(None)) {
+                            let _ = child.kill();
+                            let _ = child.wait();
+                        }
+                    }
+                }
+            }
+        }
         for item in &mut self.contenders {
             item.release();
         }
@@ -521,16 +550,20 @@ enum RetryReport {
 }
 
 /// Service.ensure() (packages/client/src/promise/service.ts:24-95).
-pub(super) fn ensure(opts: &EnsureOptions<'_>, disposed: &AtomicBool) -> Result<Endpoint, String> {
+pub(super) fn ensure(
+    opts: &EnsureOptions<'_>,
+    disposed: &AtomicBool,
+    stopping: &AtomicBool,
+) -> Result<Endpoint, String> {
     let deadline = Instant::now() + opts.timing.promise_timeout;
-    let mut pool = ContenderPool::new(opts.timing);
+    let mut pool = ContenderPool::new(opts, stopping);
     let mut timeouts: Option<(Info, u32)> = None;
     let mut spawns: u32 = 0;
     let mut replaces: u32 = 0;
     let mut reported = RetryReport::Quiet;
 
     loop {
-        if disposed.load(Ordering::Relaxed) {
+        if disposed.load(Ordering::Acquire) {
             return Err(opencode_servers::sidecar::DISPOSED_ERROR.into());
         }
         if Instant::now() >= deadline {
@@ -541,6 +574,9 @@ pub(super) fn ensure(opts: &EnsureOptions<'_>, disposed: &AtomicBool) -> Result<
         }
 
         let reg = registered(opts.file, opts.timing.request_timeout);
+        if disposed.load(Ordering::Acquire) {
+            return Err(opencode_servers::sidecar::DISPOSED_ERROR.into());
+        }
         if reg.timed_out
             && let Some(info) = &reg.info
         {

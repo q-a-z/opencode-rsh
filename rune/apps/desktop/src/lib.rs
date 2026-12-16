@@ -279,8 +279,7 @@ thread_local! {
 fn quit_last() {
     // Run plugin `App.BeforeQuit` / `ctx.Disposing("quit")`, flush detached spawns, and clean temp dirs.
     plugin_host::finish_app_quit();
-    // Release waiters on local server startup and stop the local daemon when the user turned
-    // off "Keep running in the background" (`opencode#66499`).
+    // Release startup waiters and apply the local service shutdown policy.
     servers::sidecar::shutdown_on_quit(background_notice::should_stop_service_on_quit());
     // First, so its threads have left their writes by the time the process ends.
     browser_pane::installer::quit();

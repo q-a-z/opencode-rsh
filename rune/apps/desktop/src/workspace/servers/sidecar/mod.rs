@@ -42,6 +42,8 @@ struct Inner {
 struct Manager {
     inner: Mutex<Inner>,
     disposed: AtomicBool,
+    stopping: AtomicBool,
+    service_start: Mutex<()>,
 }
 
 static MANAGER: OnceLock<Manager> = OnceLock::new();
@@ -158,23 +160,23 @@ pub fn register_wake(wake: rune::Waker) {
 /// (matching official background-service-machine.ts:346).
 pub fn dispose() {
     let Some(m) = MANAGER.get() else { return };
-    m.disposed.store(true, Ordering::Relaxed);
+    m.disposed.store(true, Ordering::Release);
     dispatch(m, Event::Disposed);
 }
 
-/// Disposes waiters on app quit and stops the local background service when the user
-/// turned off "Keep running in the background" (`packages/desktop/src/main/service/background-service.ts:48-57`,
-/// `opencode#66499`). Never stops a reused development server.
+/// Stops the managed local service after any in-flight startup has released its children.
 pub fn shutdown_on_quit(stop_service: bool) {
-    dispose();
-    if !stop_service || !managed() {
-        return;
-    }
     let (reuse, isolated) = server_flags();
-    // A reused development server belongs to whoever started it (`background-service.ts:123`).
-    if reuse {
+    let stop_service = stop_service && managed() && !reuse;
+    let manager = MANAGER.get();
+    if stop_service && let Some(m) = manager {
+        m.stopping.store(true, Ordering::Release);
+    }
+    dispose();
+    if !stop_service {
         return;
     }
+    let _startup = manager.map(|m| m.service_start.lock().unwrap_or_else(std::sync::PoisonError::into_inner));
     let env = shell_env::cached_service_env(isolated);
     let Some(file) = registration_file(false, isolated, Some(&env)) else { return };
     if let Err(err) = service::stop(&file, service::PtyMode::Clear, service::DEFAULT_TIMING) {
@@ -210,6 +212,8 @@ fn manager() -> &'static Manager {
                 wakers: Vec::new(),
             }),
             disposed: AtomicBool::new(false),
+            stopping: AtomicBool::new(false),
+            service_start: Mutex::new(()),
         }
     });
     // Start the initial connect worker only after MANAGER is initialized so the thread never
@@ -305,7 +309,7 @@ fn spawn_connect(attempt: Attempt, mode: ConnectMode) {
             dispatch(m, Event::ProbeSucceeded { attempt, data });
             return;
         }
-        match ensure_service(mode, &m.disposed) {
+        match ensure_service(mode, m) {
             Ok(data) => dispatch(m, Event::ConnectSucceeded { attempt, data }),
             Err(error) => {
                 eprintln!("opencode-rune: local background service failed: {error}");
@@ -318,7 +322,7 @@ fn spawn_connect(attempt: Attempt, mode: ConnectMode) {
 fn spawn_verify(attempt: Attempt) {
     let _ = std::thread::Builder::new().name("opencode-sidecar-verify".into()).spawn(move || {
         let Some(m) = MANAGER.get() else { return };
-        match ensure_service(ConnectMode::Initial, &m.disposed) {
+        match ensure_service(ConnectMode::Initial, m) {
             Ok(data) => dispatch(m, Event::VerifySucceeded { attempt, data }),
             Err(error) => {
                 eprintln!("opencode-rune: local background service verification failed: {error}");
@@ -378,7 +382,7 @@ fn registration_file(reuse: bool, isolated: bool, env: Option<&BTreeMap<String, 
 }
 
 /// BackgroundService.ensure (packages/desktop/src/main/service/background-service.ts:52-156).
-fn ensure_service(mode: ConnectMode, disposed: &AtomicBool) -> Result<HttpBase, String> {
+fn ensure_service(mode: ConnectMode, m: &Manager) -> Result<HttpBase, String> {
     let (reuse, isolated) = server_flags();
     let mut env = shell_env::service_env(isolated);
     let resolved = cli::resolve(&env, isolated)?;
@@ -407,6 +411,7 @@ fn ensure_service(mode: ConnectMode, disposed: &AtomicBool) -> Result<HttpBase, 
     }
 
     let run = |req_version: Option<&str>| {
+        let _startup = m.service_start.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
         service::ensure(
             &service::EnsureOptions {
                 file: &file,
@@ -416,7 +421,8 @@ fn ensure_service(mode: ConnectMode, disposed: &AtomicBool) -> Result<HttpBase, 
                 timing: service::DEFAULT_TIMING,
                 on_retry: &report_retry_notice,
             },
-            disposed,
+            &m.disposed,
+            &m.stopping,
         )
     };
 

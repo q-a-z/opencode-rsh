@@ -1,8 +1,4 @@
-//! ⌘W and ⇧⌘W, as Safari and Chrome have them. ⌘W closes the tab in front; a window with no
-//! tab to close (an empty one showing Home) closes instead, unless it's the app's only window,
-//! where ⌘W does nothing. ⇧⌘W always closes the window. On macOS the last window hides rather
-//! than closing, so the app keeps running and its Dock icon brings the window back (Rune's
-//! reopen shows the window it hid last).
+//! Window and tab close actions. Closing the final native workspace window quits the app.
 
 use rune::Tx;
 
@@ -17,14 +13,6 @@ pub enum CloseKey {
     Nothing,
 }
 
-/// What Close Window does.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum CloseWindow {
-    Close,
-    /// The last window on macOS: it goes from the screen, and the app keeps running.
-    Hide,
-}
-
 /// ⌘W: the tab in front; else, in a window with no tabs while another window is open, the window.
 pub fn close_key(current_tab: Option<String>, has_tabs: bool, other_windows: bool) -> CloseKey {
     match current_tab {
@@ -32,11 +20,6 @@ pub fn close_key(current_tab: Option<String>, has_tabs: bool, other_windows: boo
         None if !has_tabs && other_windows => CloseKey::Window,
         None => CloseKey::Nothing,
     }
-}
-
-/// ⇧⌘W: the window closes, except the last one on macOS, which hides.
-pub fn close_window(other_windows: bool, mac: bool) -> CloseWindow {
-    if mac && !other_windows && !rune::quitting() { CloseWindow::Hide } else { CloseWindow::Close }
 }
 
 impl App {
@@ -60,65 +43,41 @@ impl App {
         }
     }
 
+    pub(crate) fn quit_on_last_window(&self, tx: &mut Tx) -> bool {
+        if cfg!(target_arch = "wasm32") || rune::quitting() || self.other_windows() {
+            return false;
+        }
+        crate::background_notice::mark_last_window_close();
+        tx.quit();
+        true
+    }
+
     /// ⇧⌘W and Close Window.
     pub(crate) fn close_window(&mut self, tx: &mut Tx) {
-        let others = self.other_windows();
-        match close_window(others, cfg!(target_os = "macos")) {
-            CloseWindow::Close => {
-                #[cfg(not(target_arch = "wasm32"))]
-                if !cfg!(target_os = "macos") && !others && crate::background_notice::holds_quit(self, tx) {
-                    return;
-                }
-                tx.close_window();
-            }
-            // A run without the window list (headless) has nothing to hide with.
-            CloseWindow::Hide => match self.app_handle() {
-                Some(app) => {
-                    self.window.hidden = true;
-                    self.window.focused = false;
-                    if crate::plugin_host::services::app_meta::step_visibility(
-                        self,
-                        crate::plugin_host::services::app_meta::VisibilityEvent::Hidden(true),
-                    ) {
-                        crate::plugin_host::bump();
-                    }
-                    super::set_focused(&self.window.id, false);
-                    crate::plugin_host::aux_windows::hide_all(self);
-                    self.sync_visible_browser_tabs();
-                    app.hide();
-                }
-                None => tx.close_window(),
-            },
+        if !self.quit_on_last_window(tx) {
+            tx.close_window();
         }
     }
 
-    /// ⌥⇧⌘W and File › Close All (AppKit's alternate of Close Window): every other window closes,
-    /// and this one goes as Close Window takes the last (on macOS it hides; the app keeps running).
+    /// ⌥⇧⌘W and File › Close All.
     pub(crate) fn close_all_windows(&mut self, tx: &mut Tx) {
-        let id = self.window.id.clone();
-        let others: Vec<_> = OPEN.with(|o| o.borrow().iter().filter(|w| w.id != id && w.life.saved()).map(|w| w.app.clone()).collect());
-        for app in others {
-            app.close();
+        #[cfg(not(target_arch = "wasm32"))]
+        {
+            crate::background_notice::mark_last_window_close();
+            tx.quit();
         }
-        match self.app_handle() {
-            Some(app) if cfg!(target_os = "macos") && !rune::quitting() => {
-                self.window.hidden = true;
-                self.window.focused = false;
-                if crate::plugin_host::services::app_meta::step_visibility(
-                    self,
-                    crate::plugin_host::services::app_meta::VisibilityEvent::Hidden(true),
-                ) {
-                    crate::plugin_host::bump();
-                }
-                super::set_focused(&self.window.id, false);
-                crate::plugin_host::aux_windows::hide_all(self);
-                self.sync_visible_browser_tabs();
-                app.hide();
+        #[cfg(target_arch = "wasm32")]
+        {
+            let id = self.window.id.clone();
+            let others: Vec<_> = OPEN.with(|o| o.borrow().iter().filter(|w| w.id != id && w.life.saved()).map(|w| w.app.clone()).collect());
+            for app in others {
+                app.close();
             }
-            _ => tx.close_window(),
+            tx.close_window();
         }
     }
-    /// A menu item acts in this window: one the last ⇧⌘W hid comes back first. True when it did.
+
+    /// Restores a hidden window before acting on a menu item.
     pub(crate) fn reveal(&mut self) -> bool {
         if !std::mem::take(&mut self.window.hidden) {
             return false;

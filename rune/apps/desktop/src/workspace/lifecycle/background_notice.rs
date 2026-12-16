@@ -99,6 +99,7 @@ enum ExitKind {
     #[default]
     Quit = 0,
     Relaunch = 1,
+    LastWindow = 2,
 }
 
 #[cfg_attr(target_arch = "wasm32", allow(dead_code))]
@@ -111,6 +112,10 @@ pub fn mark_relaunch() {
     EXIT_KIND.store(ExitKind::Relaunch as u8, Ordering::Release);
 }
 
+pub fn mark_last_window_close() {
+    EXIT_KIND.store(ExitKind::LastWindow as u8, Ordering::Release);
+}
+
 /// Records the latest persisted value of "Keep running in the background" for quit_last.
 pub fn sync_keep_running(enabled: bool) {
     KEEP_SERVICE_RUNNING.store(enabled, Ordering::Release);
@@ -119,7 +124,7 @@ pub fn sync_keep_running(enabled: bool) {
 /// True only for a user quit — not a relaunch or an update handoff (endsApp, machine.ts:107).
 #[cfg_attr(target_arch = "wasm32", allow(dead_code))]
 pub fn ends_app() -> bool {
-    if EXIT_KIND.load(Ordering::Acquire) != ExitKind::Quit as u8 {
+    if EXIT_KIND.load(Ordering::Acquire) == ExitKind::Relaunch as u8 {
         return false;
     }
     #[cfg(not(target_arch = "wasm32"))]
@@ -132,7 +137,9 @@ pub fn ends_app() -> bool {
 /// Whether quit_last should stop the local background service (background-service.ts:51-53).
 #[cfg(not(target_arch = "wasm32"))]
 pub fn should_stop_service_on_quit() -> bool {
-    ends_app() && !KEEP_SERVICE_RUNNING.load(Ordering::Acquire)
+    ends_app()
+        && (EXIT_KIND.load(Ordering::Acquire) == ExitKind::LastWindow as u8
+            || !KEEP_SERVICE_RUNNING.load(Ordering::Acquire))
 }
 
 #[derive(Default)]
@@ -187,24 +194,6 @@ fn dispatch(s: &mut App, event: Event, tx: &mut Tx) -> bool {
         tx.quit();
     }
     tr.holds_quit
-}
-
-/// Called when the user initiates a quit (e.g. closing the last window on Windows/Linux).
-/// Returns true when the quit must wait while the one-time first-quit notice is shown.
-#[cfg(not(target_arch = "wasm32"))]
-pub fn holds_quit(s: &mut App, tx: &mut Tx) -> bool {
-    if crate::headless()
-        || crate::flag("--launch-trace")
-        || crate::flag("--fixture")
-        || crate::demo::requested()
-        || rune::quitting()
-        || !ends_app()
-    {
-        return false;
-    }
-    let keep = s.settings.keep_service_running;
-    sync_keep_running(keep);
-    dispatch(s, Event::QuitRequested { keep_running: keep }, tx)
 }
 
 /// Syncs keep_service_running and marks the notice done on quit if the user already turned

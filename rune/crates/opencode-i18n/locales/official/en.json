@@ -1740,7 +1740,7 @@
   "settings.general.row.interfaceMode.side": "Side tabs",
   "settings.general.row.interfaceMode.title": "Interface layout",
   "settings.general.row.interfaceMode.top": "Top tabs",
-  "settings.general.row.keepServiceRunning.description": "Keep sessions, terminals and MCP servers going after you quit. Turn off to stop OpenCode, including for the CLI, when the app quits",
+  "settings.general.row.keepServiceRunning.description": "Keep the local service running when you choose Quit. Closing the last window always stops the local service, including its sessions, terminals, and MCP servers.",
   "settings.general.row.keepServiceRunning.title": "Keep running in the background",
   "settings.general.row.language.description": "Change the display language for OpenCode",
   "settings.general.row.language.title": "Language",
