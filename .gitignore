@@ -1,37 +1,40 @@
-# The earlier desktop fork and profile-specific handoff are kept locally.
-/opencode/
-/handoff.md
-
-# Local release installers, working screenshots, and pre-consolidation Git backups.
-/*.dmg
-/*.zip
-/*.png
-/.rsh2-local-history/
-/rune/rsh2-dev/artifacts/
-/gateway-composer/packages/desktop/perf/rune-evaluation/
-/gateway-composer/packages/desktop/perf/wkwebview-prototype/
-
-# Build and OS outputs.
 .DS_Store
-/graph-memory/target/
+node_modules
+.worktrees
+.env
+.env.local
+.idea
+.vscode
+.codex
+*~
+playground
+tmp
+dist
+dist-node
+ts-dist
+.turbo
+.typecheck-profiles
+**/.serena
+.serena/
+**/.omo
+.omo/
+/result
+refs
+Session.vim
+/opencode.json
+a.out
+target
+.scripts
+.cache
+.direnv/
 
-# Local analysis output and downloaded developer tools are not release source.
-/outputs/
-/gateway-composer/.tools-luau/
+# Local dev files
+opencode-dev
+RELEASE_REVIEW.md
+logs/
+*.bun-build
+tsconfig.tsbuildinfo
+/artifacts/
 
-# User state, memory stores, logs, local environment, and signing material.
-**/.opencode-rsh/
-*.sqlite
-*.sqlite3
-*.sqlite-wal
-*.sqlite-shm
-*.db
-*.db-wal
-*.db-shm
-*.log
-*.log.*
-**/.env
-**/.env.*
-*.pem
-*.p12
-*.key
+# Legal drafts pending review are kept outside the repository; never copy them in.
+legal-drafts-private/

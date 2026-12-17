@@ -1,0 +1,8 @@
+#:schema ../plugin.schema.json
+id = "rsh2-settings"
+name = "RSH Settings"
+version = "0.1.0"
+contract = "1.20"
+description = "Manage RSH prompts and review session evidence"
+entry = "init.js"
+capabilities = ["server-write", "workspace-write"]
