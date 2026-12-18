@@ -15,11 +15,16 @@ impl Fixture {
     }
 
     fn worker(&self) -> Worker {
+        self.worker_with_stderr(Stdio::inherit())
+    }
+
+    fn worker_with_stderr(&self, stderr: Stdio) -> Worker {
         let mut process = Command::new(env!("CARGO_BIN_EXE_opencode-rsh-memory"))
             .arg(&self.root)
             .arg(&self.root)
             .stdin(Stdio::piped())
             .stdout(Stdio::piped())
+            .stderr(stderr)
             .spawn()
             .expect("start memory worker");
         let input = process.stdin.take();
@@ -70,6 +75,47 @@ impl Drop for Worker {
         self.input.take();
         let _ = self.process.wait();
     }
+}
+
+#[test]
+fn first_graph_request_succeeds_after_previous_worker_releases_database() {
+    let fixture = Fixture::new();
+    let mut previous = fixture.worker();
+    previous.call("action", "global", json!({"type":"add","text":"saved memory"}));
+
+    let mut next = fixture.worker_with_stderr(Stdio::piped());
+    let mut stderr = BufReader::new(next.process.stderr.take().expect("worker stderr"));
+    let mut waiting = String::new();
+    stderr.read_line(&mut waiting).expect("worker lock status");
+    assert_eq!(waiting.trim(), "Graph Memories is waiting for its database lock");
+    drop(previous);
+
+    let graph = next.call("graph", "global", Value::Null);
+    assert_eq!(graph["nodes"][0]["text"], "saved memory");
+}
+
+#[test]
+fn recall_snapshots_survive_restart_and_cannot_be_restored_by_a_stale_writer_after_clear() {
+    let fixture = Fixture::new();
+    let query = json!({"session":"session","messages":["turn"]});
+    let mut worker = fixture.worker();
+    let initial = worker.call("recallSnapshots", "project:a", query.clone());
+    let snapshot = json!({
+        "session":"session","message":"turn","epoch":initial["epoch"],
+        "value":{"text":"saved memory","nodeIDs":["source"]}
+    });
+    for scope in ["project:a", "project:b"] {
+        assert_eq!(worker.call("saveRecallSnapshot", scope, snapshot.clone()), true);
+    }
+    drop(worker);
+    let mut worker = fixture.worker();
+    assert_eq!(worker.call("recallSnapshots", "project:a", query.clone())["entries"]["turn"]["text"], "saved memory");
+    worker.call("clearScope", "project:a", Value::Null);
+    assert_eq!(worker.call("recallSnapshots", "project:a", query.clone())["entries"], json!({}));
+    assert_eq!(worker.call("saveRecallSnapshot", "project:a", snapshot), false);
+    assert_eq!(worker.call("recallSnapshots", "project:b", query.clone())["entries"]["turn"]["text"], "saved memory");
+    worker.call("clearScope", "global", Value::Null);
+    assert_eq!(worker.call("recallSnapshots", "project:b", query)["entries"], json!({}));
 }
 
 #[test]

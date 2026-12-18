@@ -18,7 +18,7 @@
 
 > [!NOTE]
 > This is an independent project, not a GitHub fork of Rune or OpenCode. The upstream projects
-> retain their own identities and licenses. The feature list below describes RSH 0.0.30.
+> retain their own identities and licenses. This source branch uses OpenCode 2.6.1 as its base.
 
 | Work in one place | Remember across sessions | Keep control |
 | --- | --- | --- |
@@ -52,6 +52,8 @@ The following are additions or changed behavior relative to stock OpenCode Rune.
 - **Graph Memories.** A separate local ARM64 process stores extracted facts and relationships,
   supports semantic search and graph exploration, and recalls relevant memories into a session.
   Global and project scopes have separate controls, including scoped or complete deletion.
+  An explicit chat command such as `Remember: 42` or `Запиши в память — 42` saves directly
+  to the graph without calling a model. Sessions under **This computer** share the global scope.
 - **Dreaming.** Optional manual or scheduled analysis proposes links, duplicate resolution,
   contradictions, and derived knowledge from existing facts. Proposals can be reviewed, applied,
   rejected, or undone; external model analysis requires a separate opt-in.
@@ -97,18 +99,14 @@ The following are additions or changed behavior relative to stock OpenCode Rune.
 
 | Directory | Component |
 | --- | --- |
-| [rune](rune/) | Native macOS client, composer, and settings plugins |
-| [gateway-composer](gateway-composer/) | OpenCode fork with the gateway, CLI/TUI, and configuration APIs |
+| [packages/desktop](packages/desktop/) | Native macOS client, composer, and settings plugins |
+| [packages/cli and packages/core](packages/cli/) | OpenCode fork with the gateway, CLI/TUI, and configuration APIs |
 | [graph-memory](graph-memory/) | ARM64 Graph Memories and Dreaming worker |
 | [docs](docs/) | Design notes for the current implementation |
 
 ## Development
 
-The [Rune development instructions](rune/rsh2-dev/README.md) cover the isolated backend, native
-client, bundled CLI and macOS package. The gateway source is in `gateway-composer`; the native
-client is in `rune`; the memory worker is in `graph-memory`. Each component has its own build
-toolchain. The component baselines are described in the
-[initial release notes](rune/rsh2-dev/RELEASE-NOTES-0.0.1-MCP.md).
+See the [RSH macOS build instructions](docs/rsh/macos-build.md) for the gateway, native app, browser and memory worker. The [release notes archive](docs/rsh/releases/) records the earlier RSH releases.
 
 ## Installing on macOS
 
@@ -160,5 +158,5 @@ installation. The updater also checks the app's bundle ID, version and code sign
 replacing the installed bundle. A ready RSH update installs automatically when the app quits and
 is used on the next launch; the user can also choose to restart into it immediately. The matching
 DMG remains available for manual installation.
-The [packaging script](rune/rsh2-dev/make-dmg.sh) produces both files. Updates from OpenCode Rune
+The [packaging script](packages/desktop/scripts/package-rsh-macos.sh) produces both files. Updates from OpenCode Rune
 or OpenCode are incorporated through reviewed source changes, not downloaded directly by the app.

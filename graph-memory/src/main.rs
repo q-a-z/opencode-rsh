@@ -4,8 +4,10 @@ mod embed;
 use embed::Embedder;
 use rusqlite::{Connection, OptionalExtension, params};
 use serde_json::{Value, json};
+use std::fs::{File, TryLockError};
 use std::io::{self, BufRead, Write};
 use std::path::{Path, PathBuf};
+use std::time::{Duration, Instant};
 
 type Result<T> = std::result::Result<T, Box<dyn std::error::Error + Send + Sync>>;
 const LOCAL: &str = "onnx:paraphrase-multilingual-MiniLM-L12-v2:int8-1:384";
@@ -14,7 +16,7 @@ struct Worker {
     db: Connection,
     model_dir: PathBuf,
     embedder: Option<Embedder>,
-    _lock: std::fs::File,
+    _lock: File,
 }
 
 fn string<'a>(input: &'a Value, key: &str, max: usize) -> Result<&'a str> {
@@ -69,6 +71,33 @@ fn similarity(vector: &[f32], encoded: &[u8]) -> f32 {
         .sum()
 }
 
+fn lock_database(file: &File) -> Result<()> {
+    match file.try_lock() {
+        Ok(()) => return Ok(()),
+        Err(TryLockError::WouldBlock) => {
+            eprintln!("Graph Memories is waiting for its database lock");
+        }
+        Err(error) => return Err(error.into()),
+    }
+
+    // After profile migration, the previous gateway can be gone before its worker
+    // has closed SQLite. Keep one database owner and leave time for the gateway's
+    // five-second request deadline.
+    let deadline = Instant::now() + Duration::from_secs(3);
+    loop {
+        let remaining = deadline.saturating_duration_since(Instant::now());
+        if remaining.is_zero() {
+            return Err("Graph Memories database is still locked by another worker".into());
+        }
+        std::thread::sleep(remaining.min(Duration::from_millis(25)));
+        match file.try_lock() {
+            Ok(()) => return Ok(()),
+            Err(TryLockError::WouldBlock) => {}
+            Err(error) => return Err(error.into()),
+        }
+    }
+}
+
 impl Worker {
     fn open(root: &Path, model_dir: PathBuf) -> Result<Self> {
         std::fs::create_dir_all(root)?;
@@ -77,7 +106,7 @@ impl Worker {
             .truncate(false)
             .write(true)
             .open(root.join("graph-memory.lock"))?;
-        lock.try_lock()?;
+        lock_database(&lock)?;
         let mut db = Connection::open(root.join("graph-memory.sqlite"))?;
         db.execute_batch("PRAGMA journal_mode=WAL; PRAGMA foreign_keys=ON; PRAGMA busy_timeout=1500;
             CREATE TABLE IF NOT EXISTS nodes(
@@ -93,6 +122,10 @@ impl Worker {
             );
             CREATE TABLE IF NOT EXISTS kv(key TEXT PRIMARY KEY, value TEXT NOT NULL);
             CREATE TABLE IF NOT EXISTS jobs(id TEXT PRIMARY KEY, input TEXT, state TEXT NOT NULL, error TEXT);
+            CREATE TABLE IF NOT EXISTS recall_snapshots(
+                session TEXT NOT NULL, message TEXT NOT NULL, scope TEXT NOT NULL, value TEXT NOT NULL,
+                PRIMARY KEY(session, message, scope)
+            );
         ")?;
         let txn = db.transaction()?;
         txn.execute_batch(
@@ -334,6 +367,9 @@ impl Worker {
         )?;
         tx.execute("DELETE FROM dream_alias WHERE ?1='__all__' OR target IN (SELECT id FROM nodes WHERE scope=?1)", [scope])?;
         tx.execute("DELETE FROM nodes WHERE ?1='__all__' OR scope=?1", [scope])?;
+        // Project recall can include global memory, so clearing global invalidates snapshots in every scope.
+        tx.execute("DELETE FROM recall_snapshots WHERE ?1 IN ('__all__','global') OR scope=?1", [scope])?;
+        tx.execute("INSERT INTO kv VALUES('recall_epoch','1') ON CONFLICT(key) DO UPDATE SET value=CAST(value AS INTEGER)+1", [])?;
         if scope == "__all__" {
             tx.execute("DELETE FROM kv WHERE key LIKE 'recall:%'", [])?;
         }
@@ -352,6 +388,35 @@ impl Worker {
             "action" => self.action(body, scope),
             "clearScope" => self.clear_scope(scope),
             "settings" => self.settings(),
+            "recallSnapshots" => {
+                let session = string(body, "session", 128)?;
+                let ids = body["messages"].as_array().ok_or("expected message IDs")?;
+                let epoch: i64 = self.db.query_row(
+                    "SELECT COALESCE((SELECT CAST(value AS INTEGER) FROM kv WHERE key='recall_epoch'),0)",
+                    [], |row| row.get(0),
+                )?;
+                let mut stmt = self.db.prepare("SELECT message,value FROM recall_snapshots WHERE session=?1 AND scope=?2 AND message IN (SELECT value FROM json_each(?3))")?;
+                let rows = stmt.query_map(params![session,scope,serde_json::to_string(ids)?],
+                    |row| Ok((row.get::<_, String>(0)?, row.get::<_, String>(1)?)))?;
+                let mut entries = serde_json::Map::new();
+                for row in rows {
+                    let (message, value) = row?;
+                    entries.insert(message, serde_json::from_str(&value)?);
+                }
+                Ok(json!({"epoch":epoch,"entries":entries}))
+            }
+            "saveRecallSnapshot" => {
+                let epoch = body["epoch"].as_i64().ok_or("expected recall epoch")?;
+                let session = string(body, "session", 128)?;
+                let message = string(body, "message", 128)?;
+                let value = body["value"].to_string();
+                let written = self.db.execute(
+                    "INSERT OR IGNORE INTO recall_snapshots(session,message,scope,value)
+                     SELECT ?1,?2,?3,?4 WHERE ?5=COALESCE((SELECT CAST(value AS INTEGER) FROM kv WHERE key='recall_epoch'),0)",
+                    params![session,message,scope,value,epoch],
+                )?;
+                Ok(json!(written == 1))
+            }
             "rememberRecall" => {
                 let key = format!("recall:{}", string(body, "id", 128)?);
                 self.db.execute("INSERT INTO kv VALUES(?1,?2) ON CONFLICT(key) DO UPDATE SET value=excluded.value",
